@@ -12,7 +12,7 @@
 class MainMenu
 {
 public:
-	enum class Action { None, OpenSaves, LoadSelected, DeleteSelected, OpenNewGame, StartNewGame, ExitGame,
+	enum class Action { None, OpenSaves, LoadSelected, DeleteSelected, OpenNewGame, StartNewGame, OpenSettings, ExitGame,
 		SaveSelected, CreateSave, CloseSaveList };
 
 	bool Load()
@@ -395,6 +395,7 @@ private:
 	static constexpr MenuButton Buttons[] = {
 		{ "Spiel laden", Action::OpenSaves },
 		{ "Neues Spiel", Action::OpenNewGame },
+		{ "Einstellungen", Action::OpenSettings },
 		{ "Spiel beenden", Action::ExitGame }
 	};
 	static constexpr int ButtonCount = std::size(Buttons);

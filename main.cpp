@@ -217,6 +217,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         beginGame(id, std::move(position.name), position.playtimeSeconds.value_or(0.0), position.playtimeComplete);
         return true;
     };
+    const auto openSettings = [&]()
+    {
+        if (settingsMenu.Open(inMainMenu))
+        {
+            if (!inMainMenu)
+            {
+                SetMovementState(game.input, false, false, false, false);
+                game.player.moving = false;
+            }
+        }
+        else
+        {
+            MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer das Einstellungsmenue konnte nicht geladen werden.",
+                        L"MyRPG", MB_OK | MB_ICONERROR);
+            frameClock.restart();
+            playtimeClock.restart();
+        }
+    };
     // Converts menu actions into game-state changes and delegates file operations to the store.
     const auto handleMainMenuAction = [&](MainMenu::Action action)
     {
@@ -228,6 +246,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         else if (action == MainMenu::Action::OpenNewGame)
         {
             mainMenu.OpenNewGame();
+        }
+        else if (action == MainMenu::Action::OpenSettings)
+        {
+            openSettings();
         }
         else if (action == MainMenu::Action::StartNewGame)
         {
@@ -361,6 +383,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         {
             returnToMainMenu();
         }
+        else if (action == SettingsMenu::Action::Close)
+        {
+            settingsMenu.Close();
+        }
         else if (action == SettingsMenu::Action::SettingsChanged &&
                  !settingsStore.Save(settingsMenu.GetSettings(), settingsError))
         {
@@ -442,7 +468,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             }
             else if (const auto* text = event->getIf<sf::Event::TextEntered>())
             {
-                if ((inMainMenu || saveListOpen) && window.hasFocus()) mainMenu.HandleText(text->unicode);
+                if (!settingsMenu.IsOpen() && (inMainMenu || saveListOpen) && window.hasFocus()) mainMenu.HandleText(text->unicode);
             }
             else if (settingsMenu.IsOpen() && settingsMenu.IsBinding() && window.hasFocus() &&
                      event->is<sf::Event::JoystickButtonPressed>())
@@ -479,9 +505,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     soundEffects.PlayClick();
                 }
 
-                if (settingsMenu.IsOpen() && settingsMenu.IsBinding())
+                if (settingsMenu.IsOpen())
                 {
-                    if (key->code == sf::Keyboard::Key::Escape) settingsMenu.CancelBinding();
+                    if (settingsMenu.IsBinding())
+                    {
+                        if (key->code == sf::Keyboard::Key::Escape) settingsMenu.CancelBinding();
+                    }
+                    else if (key->code == sf::Keyboard::Key::Escape)
+                    {
+                        if (!settingsMenu.BackFromControllerMenu()) settingsMenu.Close();
+                    }
+                    else handleSettingsAction(settingsMenu.HandleKey(key->code, window));
                 }
                 else if (inMainMenu)
                 {
@@ -503,26 +537,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 }
                 else if (key->code == sf::Keyboard::Key::Escape)
                 {
-                    if (settingsMenu.IsOpen())
-                    {
-                        if (!settingsMenu.BackFromControllerMenu()) settingsMenu.Close();
-                    }
-                    else if (settingsMenu.Open())
-                    {
-                        SetMovementState(game.input, false, false, false, false);
-                        game.player.moving = false;
-                    }
-                    else
-                    {
-                        MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer das Einstellungsmenue konnte nicht geladen werden.",
-                                    L"MyRPG", MB_OK | MB_ICONERROR);
-                        frameClock.restart();
-                        playtimeClock.restart();
-                    }
-                }
-                else if (settingsMenu.IsOpen())
-                {
-                    handleSettingsAction(settingsMenu.HandleKey(key->code, window));
+                    openSettings();
                 }
 #ifdef MYRPG_MAP_EDITOR
                 // The editor is available directly in Debug; in Release, saved authorization
@@ -608,7 +623,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     {
                         soundEffects.PlayClick();
                     }
-                    if (inMainMenu)
+                    if (settingsMenu.IsOpen())
+                    {
+                        handleSettingsAction(settingsMenu.HandleClick(position, baseResolution, window));
+                    }
+                    else if (inMainMenu)
                     {
                         handleMainMenuAction(mainMenu.HandleClick(position, baseResolution));
                     }
@@ -625,10 +644,6 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                             dialogue.Advance();
                             finishDialogue(true);
                         }
-                    }
-                    else if (settingsMenu.IsOpen())
-                    {
-                        handleSettingsAction(settingsMenu.HandleClick(position, baseResolution, window));
                     }
                 }
             }
@@ -721,6 +736,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         {
             window.clear(sf::Color::Black);
             mainMenu.Draw(window, baseResolution);
+            if (settingsMenu.IsOpen()) settingsMenu.Draw(window, baseResolution);
         }
         else
         {
