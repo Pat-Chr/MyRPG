@@ -107,7 +107,7 @@ public:
 		if (selectedSlot > 0 && selectedSlot == saveSlots.size()) --selectedSlot;
 	}
 
-	Action HandleKey(sf::Keyboard::Key key)
+	Action HandleKey(sf::Keyboard::Key key, bool fromKeyboard = true)
 	{
 		ignoreNewSaveShortcutText = false;
 		if (showNewGame)
@@ -117,7 +117,7 @@ public:
 				return creatingSaveName ? Action::CreateSave : Action::StartNewGame;
 			return Action::None;
 		}
-		if (showSaves) return HandleSaveKey(key);
+		if (showSaves) return HandleSaveKey(key, fromKeyboard);
 		if (key == sf::Keyboard::Key::Up || key == sf::Keyboard::Key::Down)
 		{
 			const int step = key == sf::Keyboard::Key::Up ? ButtonCount - 1 : 1;
@@ -233,7 +233,7 @@ private:
 	bool HasPreviousPage() const { return FirstVisibleSlot() != 0; }
 	bool HasNextPage() const { return FirstVisibleSlot() + RowsPerPage < saveSlots.size(); }
 
-	Action HandleSaveKey(sf::Keyboard::Key key)
+	Action HandleSaveKey(sf::Keyboard::Key key, bool fromKeyboard)
 	{
 		using Key = sf::Keyboard::Key;
 		if (key == Key::Escape)
@@ -241,7 +241,7 @@ private:
 			if (saving) return Action::CloseSaveList;
 			CloseSaves();
 		}
-		else if (saving && key == Key::N) OpenSaveName(true);
+		else if (saving && key == Key::N) OpenSaveName(fromKeyboard);
 		else if (SelectedSave())
 		{
 			if (key == Key::Up && selectedSlot > 0) --selectedSlot;

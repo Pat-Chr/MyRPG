@@ -68,22 +68,13 @@ struct Player
 	bool attackDamageApplied = false;
 };
 
-// Keyboard state used for movement controls.
+// Combined movement state from the available input devices.
 struct InputState
 {
-	// Up key (W/Up) is pressed.
 	bool up = false;
-
-	// Down key (S/Down) is pressed.
 	bool down = false;
-
-	// Left key (A/Left) is pressed.
 	bool left = false;
-
-	// Right key (D/Right) is pressed.
 	bool right = false;
-
-	// A Shift key is pressed during active gameplay.
 	bool sprint = false;
 };
 

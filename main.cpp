@@ -15,6 +15,7 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <SFML/Window/Mouse.hpp>
 
+#include "src/engine/ControllerInput.h"
 #include "src/engine/DialogueBox.h"
 #include "src/engine/DialogueLoader.h"
 #include "src/engine/GameEngine.h"
@@ -123,6 +124,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     }
     SettingsMenu settingsMenu;
     settingsMenu.ApplySettings(settings, window);
+    ControllerInput controllerInput;
 
     MainMenu mainMenu;
     if (!mainMenu.Load())
@@ -405,6 +407,19 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         };
         while (const std::optional event = window.pollEvent())
         {
+            const auto* key = event->getIf<sf::Event::KeyPressed>();
+            std::optional<sf::Event::KeyPressed> controllerKey;
+            if (window.hasFocus() && !nightFadeActive && !settingsMenu.IsBinding())
+            {
+                const bool menu = inMainMenu || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen();
+                if (const auto translated = controllerInput.Translate(*event, settingsMenu.GetSettings(), menu))
+                {
+                    controllerKey.emplace();
+                    controllerKey->code = *translated;
+                    key = &*controllerKey;
+                }
+            }
+            if (event->is<sf::Event::FocusLost>() || event->is<sf::Event::JoystickDisconnected>()) controllerInput.Reset();
             if (event->is<sf::Event::Closed>())
             {
                 if (confirmGameClose())
@@ -429,7 +444,28 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             {
                 if ((inMainMenu || saveListOpen) && window.hasFocus()) mainMenu.HandleText(text->unicode);
             }
-            else if (const auto* key = event->getIf<sf::Event::KeyPressed>())
+            else if (settingsMenu.IsOpen() && settingsMenu.IsBinding() && window.hasFocus() &&
+                     event->is<sf::Event::JoystickButtonPressed>())
+            {
+                const auto* button = event->getIf<sf::Event::JoystickButtonPressed>();
+                if (ControllerInput::ActiveJoystick(settingsMenu.GetSettings()) == button->joystickId)
+                {
+                    soundEffects.PlayClick();
+                    handleSettingsAction(settingsMenu.BindButton(button->button));
+                }
+            }
+            else if (settingsMenu.IsOpen() && settingsMenu.IsBinding() && window.hasFocus() &&
+                     event->is<sf::Event::JoystickMoved>())
+            {
+                const auto* axis = event->getIf<sf::Event::JoystickMoved>();
+                if (ControllerInput::ActiveJoystick(settingsMenu.GetSettings()) == axis->joystickId)
+                {
+                    const auto action = settingsMenu.BindAxis(axis->axis, axis->position);
+                    if (action == SettingsMenu::Action::SettingsChanged) soundEffects.PlayClick();
+                    handleSettingsAction(action);
+                }
+            }
+            else if (key)
             {
                 // Do not execute game or menu actions when the window is inactive.
                 if (!window.hasFocus())
@@ -443,13 +479,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     soundEffects.PlayClick();
                 }
 
-                if (inMainMenu)
+                if (settingsMenu.IsOpen() && settingsMenu.IsBinding())
                 {
-                    handleMainMenuAction(mainMenu.HandleKey(key->code));
+                    if (key->code == sf::Keyboard::Key::Escape) settingsMenu.CancelBinding();
+                }
+                else if (inMainMenu)
+                {
+                    handleMainMenuAction(mainMenu.HandleKey(key->code, !controllerKey));
                 }
                 else if (saveListOpen)
                 {
-                    handleSaveListAction(mainMenu.HandleKey(key->code));
+                    handleSaveListAction(mainMenu.HandleKey(key->code, !controllerKey));
                     if (!saveListOpen) dialogueClosedThisFrame = true;
                 }
                 else if (dialogue.IsOpen())
@@ -465,7 +505,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 {
                     if (settingsMenu.IsOpen())
                     {
-                        settingsMenu.Close();
+                        if (!settingsMenu.BackFromControllerMenu()) settingsMenu.Close();
                     }
                     else if (settingsMenu.Open())
                     {
@@ -603,14 +643,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         // When focus is lost, all directions become false and the character stops immediately.
         const bool hasFocus = window.hasFocus() && !inMainMenu && !settingsMenu.IsOpen() && !saveListOpen &&
             !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
+        const GameSettings currentSettings = settingsMenu.GetSettings();
+        const auto joystick = hasFocus && currentSettings.controllerEnabled ? ControllerInput::ActiveJoystick(currentSettings) : std::nullopt;
+        const auto controllerDirection = [&](ControllerAction action)
+        {
+            return currentSettings.controllerEnabled && joystick && ControllerInput::DirectionHeld(currentSettings, *joystick, action);
+        };
         SetMovementState(
             game.input,
-            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up)),
-            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down)),
-            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left)),
-            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)));
+            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Up) || controllerDirection(ControllerAction::Up)),
+            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Down) || controllerDirection(ControllerAction::Down)),
+            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left) || controllerDirection(ControllerAction::Left)),
+            hasFocus && (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right) || controllerDirection(ControllerAction::Right)));
         game.input.sprint = hasFocus &&
-            (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift));
+            (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift) ||
+             (currentSettings.controllerEnabled && joystick && ControllerInput::ButtonHeld(currentSettings, *joystick, ControllerAction::Sprint)));
 
         // Delta time makes the simulation independent of frame rate. Since the same clock
         // is restarted after dialogues and error messages, no time jumps occur afterward.
