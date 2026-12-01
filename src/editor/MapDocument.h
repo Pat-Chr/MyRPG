@@ -33,10 +33,19 @@ public:
 
 	std::optional<std::size_t> FindObjectAt(float x, float y) const
 	{
+		std::optional<std::size_t> npc;
 		for (std::size_t i = map.objects.size(); i > 0; --i)
 		{
 			const MapObject& object = map.objects[i - 1];
-			if (std::abs(object.x - x) <= 32.0f && std::abs(object.y - y) <= 32.0f)
+			if (object.type == MapObjectType::Npc && IsNpcAlive(object) &&
+				std::abs(object.x - x) <= 32.0f && std::abs(object.y - y) <= 32.0f &&
+				(!npc || object.y > map.objects[*npc].y)) npc = i - 1;
+		}
+		if (npc) return npc;
+		for (std::size_t i = map.objects.size(); i > 0; --i)
+		{
+			const MapObject& object = map.objects[i - 1];
+			if (object.type != MapObjectType::Npc && std::abs(object.x - x) <= 32.0f && std::abs(object.y - y) <= 32.0f)
 				return i - 1;
 		}
 		return std::nullopt;
@@ -183,7 +192,9 @@ public:
 		sourceLines = std::move(lines);
 		originalObjects = map.objects;
 		originalTriggers = map.triggers;
+		originalWallCells = map.wallCells;
 		originalGround = map.defaultGroundPath;
+		originalGroundTile = map.defaultGroundTile;
 		originalWeather = map.defaultWeather;
 		existsOnDisk = true;
 		dirty = false;
@@ -199,7 +210,9 @@ public:
 		sourceLines.clear();
 		originalObjects.clear();
 		originalTriggers.clear();
+		originalWallCells.clear();
 		originalGround.clear();
+		originalGroundTile.reset();
 		originalWeather = "none";
 		existsOnDisk = false;
 		dirty = true;
@@ -225,7 +238,7 @@ public:
 		}
 		std::string output;
 		std::set<std::string> emitted, emittedTriggers;
-		bool groundWritten = false, weatherWritten = false;
+		bool groundWritten = false, weatherWritten = false, wallsWritten = false;
 		const std::string ending = sourceLines.empty() ? "\n" : (sourceLines.front().ending == "\r\n" ? "\r\n" : "\n");
 		auto append = [&](const std::string& text) {
 			if (!output.empty() && output.back() != '\n') output += ending;
@@ -234,7 +247,7 @@ public:
 		if (sourceLines.empty())
 		{
 			append("MAP " + map.id);
-			append("GROUND " + map.defaultGroundPath);
+			append("GROUND " + FormatGround(map));
 			append("WEATHER " + map.defaultWeather);
 			groundWritten = weatherWritten = true;
 		}
@@ -263,7 +276,24 @@ public:
 			std::istringstream fields(line.text);
 			std::string keyword;
 			fields >> keyword;
-			if ((keyword == "GROUND" && map.defaultGroundPath != originalGround) ||
+			if (keyword == "WALL_CELLS")
+			{
+				wallsWritten = true;
+				if (map.wallCells == originalWallCells) output += line.text + line.ending;
+				else
+				{
+					const std::size_t comment = line.text.find('#');
+					if (!map.wallCells.empty()) output += FormatWallCells(map.wallCells);
+					if (comment != std::string::npos)
+					{
+						if (!map.wallCells.empty()) output += " ";
+						output += line.text.substr(comment);
+					}
+					if (!map.wallCells.empty() || comment != std::string::npos) output += line.ending;
+				}
+				continue;
+			}
+			if ((keyword == "GROUND" && (map.defaultGroundPath != originalGround || map.defaultGroundTile != originalGroundTile)) ||
 				(keyword == "WEATHER" && map.defaultWeather != originalWeather))
 			{
 				const std::size_t keywordStart = line.text.find_first_not_of(" \t");
@@ -274,8 +304,22 @@ public:
 					return false;
 				}
 				const std::size_t valueEnd = line.text.find_first_of(" \t", valueStart);
-				output += line.text.substr(0, valueStart) + (keyword == "GROUND" ? map.defaultGroundPath : map.defaultWeather);
-				if (valueEnd != std::string::npos) output += line.text.substr(valueEnd);
+				output += line.text.substr(0, valueStart) + (keyword == "GROUND" ? FormatGround(map) : map.defaultWeather);
+				if (valueEnd != std::string::npos)
+				{
+					std::size_t pos = valueEnd;
+					while (pos < line.text.size())
+					{
+						const std::size_t start = line.text.find_first_not_of(" \t", pos);
+						if (start == std::string::npos) { output += line.text.substr(pos); break; }
+						if (line.text[start] == '#') { output += line.text.substr(pos); break; }
+						const std::size_t end = line.text.find_first_of(" \t", start);
+						const std::size_t limit = end == std::string::npos ? line.text.size() : end;
+						if (keyword != "GROUND" || line.text.compare(start, 5, "tile=") != 0)
+							output += line.text.substr(pos, limit - pos);
+						pos = limit;
+					}
+				}
 				output += line.ending;
 				if (keyword == "GROUND") groundWritten = true;
 				else weatherWritten = true;
@@ -287,8 +331,9 @@ public:
 				if (keyword == "WEATHER") weatherWritten = true;
 			}
 		}
-		if (!groundWritten) append("GROUND " + map.defaultGroundPath);
+		if (!groundWritten) append("GROUND " + FormatGround(map));
 		if (!weatherWritten && map.defaultWeather != "none") append("WEATHER " + map.defaultWeather);
+		if (!wallsWritten && !map.wallCells.empty()) append(FormatWallCells(map.wallCells));
 		for (const MapObject& item : map.objects)
 			if (!emitted.contains(item.id)) append(Format(item));
 		for (const TriggerZone& item : map.triggers)
@@ -336,9 +381,11 @@ public:
 private:
 	struct Line { std::string text, ending, objectId, triggerId, originalTriggerId; };
 	std::string original, originalGround, originalWeather;
+	std::optional<GroundTile> originalGroundTile;
 	std::vector<Line> sourceLines;
 	std::vector<MapObject> originalObjects;
 	std::vector<TriggerZone> originalTriggers;
+	std::vector<WalkingCell> originalWallCells;
 	bool existsOnDisk = false;
 
 	static bool Read(const std::filesystem::path& file, std::string& result, std::string& error)
@@ -362,6 +409,27 @@ private:
 		std::ostringstream stream;
 		stream << std::setprecision(std::numeric_limits<float>::max_digits10) << value;
 		return stream.str();
+	}
+	static std::string FormatGround(const MapData& map)
+	{
+		std::string result = map.defaultGroundPath;
+		if (map.defaultGroundTile)
+		{
+			const GroundTile& tile = *map.defaultGroundTile;
+			result += " tile=" + std::to_string(tile.x) + "," + std::to_string(tile.y) + "," +
+				std::to_string(tile.width) + "," + std::to_string(tile.height);
+		}
+		return result;
+	}
+	static std::string FormatWallCells(const std::vector<WalkingCell>& cells)
+	{
+		std::string result = "WALL_CELLS ";
+		for (std::size_t i = 0; i < cells.size(); ++i)
+		{
+			if (i) result += ';';
+			result += std::to_string(cells[i].x) + "," + std::to_string(cells[i].y);
+		}
+		return result;
 	}
 	static std::string FormatTrigger(const TriggerZone& trigger)
 	{

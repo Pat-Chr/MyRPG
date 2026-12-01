@@ -180,6 +180,12 @@ struct TriggerZone
 	float spawnY = 0.0f;
 };
 
+struct GroundTile
+{
+	int x = 0, y = 0, width = 0, height = 0;
+	bool operator==(const GroundTile&) const = default;
+};
+
 // Data for one map or level.
 struct MapData
 {
@@ -188,8 +194,11 @@ struct MapData
 
 	// Default path to the background ground sprite.
 	std::string defaultGroundPath;
+	std::optional<GroundTile> defaultGroundTile;
 
 	std::string defaultWeather = "none";
+
+	std::vector<WalkingCell> wallCells;
 
 	// List of map objects such as walls, scenery, and NPCs.
 	std::vector<MapObject> objects;

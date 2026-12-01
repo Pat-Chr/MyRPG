@@ -905,9 +905,6 @@
     <None Include="Assets\Dialogues\Karl Nickel.json">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Maps\0001_TestMap.map">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Combat\damage_numbers.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -953,27 +950,6 @@
     <None Include="Assets\Shaders\Weather\weather.vert">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_bush.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_flower.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_ground.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_path.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_rock.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_stump.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Sprites\Environment\Forest\forest_tree.png">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag" />
     <None Include="Assets\Shaders\Effects\magic_effect.vert" />
     <None Include="Assets\Shaders\Effects\magic_fire.frag" />
@@ -995,5 +971,9 @@
     <None Include="Assets\Shaders\Combat\damage_numbers.vert" />
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Weather\snow.frag" />
+  </ItemGroup>
+  <ItemGroup>
+    <Text Include="session-state\files\sheet_regression.txt" />
+    <Text Include="session-state\files\ground_editor_test.txt" />
   </ItemGroup>
 </Project>

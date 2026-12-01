@@ -217,7 +217,7 @@ private:
 	MapData targetMap;
 	sf::Vector2f sourceCamera{};
 	float sourceZoom = 1.0f;
-	enum class Mode { Place, Select, Trigger, Spawn };
+	enum class Mode { Place, Select, Trigger, Walls, Spawn };
 	Mode mode = Mode::Place, modeBeforeSpawn = Mode::Place;
 	bool panning = false, draggingObject = false, draggingTrigger = false, creatingTrigger = false;
 	enum TriggerEdge { Left = 1, Right = 2, Top = 4, Bottom = 8 };
@@ -254,23 +254,25 @@ private:
 		{ 146,  80, "Speichern", "Speichert die bearbeitete Karte im Spielordner.", RibbonAction::Save },
 		{ 244, 146, "Im Spiel uebernehmen", "Aktiviert die gespeicherte Karte im Spiel und setzt die Figur auf den Startpunkt.", RibbonAction::Apply },
 		{ 395, 106, "Eigenschaften", "Standardboden und Standardwetter der Karte einstellen.", RibbonAction::Properties },
-		{ 519,  84, "Platzieren", "Sprite links waehlen; auf der Karte klicken oder ziehen, um Objekte zu platzieren.", RibbonAction::SelectMode, Mode::Place },
-		{ 608, 120, "Auswaehlen (Tab)", "Objekt anklicken oder ziehen. Rechts: Kollision einstellen. Entf: Objekt loeschen.", RibbonAction::SelectMode, Mode::Select },
-		{ 733,  91, "Trigger (T)", "Auf freier Stelle klicken/ziehen: Zone anlegen. Innen ziehen: bewegen. Rand ziehen: Groesse. Rechts: Ereignis beim Betreten festlegen.", RibbonAction::SelectMode, Mode::Trigger },
-		{ 829, 104, "Startpunkt (P)", "Auf die Karte klicken: Startposition fuer 'Im Spiel uebernehmen' setzen. Esc: zurueck zum bisherigen Modus.", RibbonAction::SelectMode, Mode::Spawn },
+		{ 519,  70, "Platzieren", "Sprite links waehlen; auf der Karte klicken oder ziehen, um Objekte zu platzieren.", RibbonAction::SelectMode, Mode::Place },
+		{ 594,  98, "Auswahl (Tab)", "Objekt anklicken oder ziehen. Rechts: Kollision einstellen. Entf: Objekt loeschen.", RibbonAction::SelectMode, Mode::Select },
+		{ 697,  75, "Trigger (T)", "Auf freier Stelle klicken/ziehen: Zone anlegen. Innen ziehen: bewegen. Rand ziehen: Groesse. Rechts: Ereignis beim Betreten festlegen.", RibbonAction::SelectMode, Mode::Trigger },
+		{ 777,  76, "Wand (B)", "Rasterfeld anklicken: unsichtbare Wand hinzufuegen oder entfernen. Blockiert Spieler und NPCs.", RibbonAction::SelectMode, Mode::Walls },
+		{ 858,  75, "Start (P)", "Auf die Karte klicken: Startposition fuer 'Im Spiel uebernehmen' setzen. Esc: zurueck zum bisherigen Modus.", RibbonAction::SelectMode, Mode::Spawn },
 		{ 951,  83, "Objekttyp", "Aendert den Typ des ausgewaehlten Objekts oder die Vorgabe fuer neue Objekte.", RibbonAction::ObjectType },
-		{ 1039, 124, "Sheet-Ansicht (G)", "Oeffnet das gewaehlte Sprite als Raster, um einzelne Tiles auszuwaehlen.", RibbonAction::Sheet },
+		{ 1039, 124, "Sheet-Ansicht (G)", "Oeffnet das Sprite-Raster; Umschalt + Ziehen waehlt mehrere Tiles.", RibbonAction::Sheet },
 		{ 1168, 102, "Assets neu", "Liest die Sprite-Dateien und Ordner fuer den Asset-Browser erneut ein.", RibbonAction::ReloadAssets },
 	};
 
 	// Spritesheet view: separate window with content starting at y=70 (window pixels).
 	static constexpr float SheetContentY = 70.0f;
+	static constexpr int MaxBrushTiles = 4096;
 	std::optional<sf::RenderWindow> sheetWindow;
-	bool sheetDragging = false, brushTile = false, sheetPanning = false;
+	bool sheetDragging = false, brushTile = false, sheetPanning = false, sheetSelecting = false, sheetDraggingExisting = false;
 	int sheetCell = 16;
 	float sheetScale = 4.0f, sheetScrollX = 0.0f, sheetScrollY = 0.0f;
 	sf::Vector2f lastSheetMouse{};
-	sf::IntRect brushRect{};
+	sf::IntRect brushRect{}, sheetAnchor{}, sheetSelection{};
 
 	void ResetSheetView()
 	{
@@ -317,6 +319,31 @@ private:
 		const int cx = tx / sheetCell * sheetCell, cy = ty / sheetCell * sheetCell;
 		return sf::IntRect({ cx, cy }, { (std::min)(sheetCell, static_cast<int>(size.x) - cx), (std::min)(sheetCell, static_cast<int>(size.y) - cy) });
 	}
+	long long BrushTileCount(const sf::IntRect& rect) const
+	{
+		return static_cast<long long>((rect.size.x - 1) / sheetCell + 1) * ((rect.size.y - 1) / sheetCell + 1);
+	}
+	bool IsMultiTileBrush() const { return brushTile && BrushTileCount(brushRect) > 1; }
+	void UpdateSheetSelection(sf::Vector2f position)
+	{
+		if (const auto tile = SheetTileAt(position))
+		{
+			const int left = (std::min)(sheetAnchor.position.x, tile->position.x);
+			const int top = (std::min)(sheetAnchor.position.y, tile->position.y);
+			const int right = (std::max)(sheetAnchor.position.x + sheetAnchor.size.x, tile->position.x + tile->size.x);
+			const int bottom = (std::max)(sheetAnchor.position.y + sheetAnchor.size.y, tile->position.y + tile->size.y);
+			sheetSelection = sf::IntRect({ left, top }, { right - left, bottom - top });
+		}
+	}
+	template<typename F>
+	void ForEachBrushTile(F&& action) const
+	{
+		for (int y = 0; y < brushRect.size.y; y += sheetCell)
+			for (int x = 0; x < brushRect.size.x; x += sheetCell)
+				action(sf::IntRect({ brushRect.position.x + x, brushRect.position.y + y },
+					{ (std::min)(sheetCell, brushRect.size.x - x), (std::min)(sheetCell, brushRect.size.y - y) }),
+					sf::Vector2f{ 64.0f * (x / sheetCell), 64.0f * (y / sheetCell) });
+	}
 	void HandleSheetClick(sf::Vector2f p)
 	{
 		if (p.y < SheetContentY)
@@ -334,9 +361,16 @@ private:
 		}
 		if (const auto tile = SheetTileAt(p))
 		{
-			brushRect = *tile;
-			brushTile = true;
 			SetMode(Mode::Place);
+			sheetAnchor = *tile;
+			sheetSelecting = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::LShift) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::RShift);
+			if (sheetSelecting) sheetSelection = *tile;
+			else
+			{
+				sheetDraggingExisting = IsMultiTileBrush() && brushRect.contains(tile->position);
+				if (!sheetDraggingExisting) brushRect = *tile;
+				brushTile = true;
+			}
 			sheetDragging = true;
 		}
 	}
@@ -345,8 +379,21 @@ private:
 	{
 		if (!sheetDragging) return;
 		sheetDragging = false;
+		if (sheetSelecting)
+		{
+			UpdateSheetSelection(sheetWindow->mapPixelToCoords(releasePixel));
+			sheetSelecting = false;
+			if (BrushTileCount(sheetSelection) > MaxBrushTiles)
+				Error("Die Auswahl darf hoechstens 4096 Tiles enthalten.");
+			else { brushRect = sheetSelection; brushTile = true; }
+			return;
+		}
 		const sf::Vector2u sheetSize = sheetWindow ? sheetWindow->getSize() : sf::Vector2u{};
-		if (releasePixel.x >= 0 && releasePixel.y >= 0 && releasePixel.x < static_cast<int>(sheetSize.x) && releasePixel.y < static_cast<int>(sheetSize.y)) return;
+		if (releasePixel.x >= 0 && releasePixel.y >= 0 && releasePixel.x < static_cast<int>(sheetSize.x) && releasePixel.y < static_cast<int>(sheetSize.y))
+		{
+			if (sheetDraggingExisting) brushRect = sheetAnchor;
+			return;
+		}
 		const sf::Vector2i pixel = sf::Mouse::getPosition(window);
 		const sf::Vector2u size = window.getSize();
 		if (pixel.x < 0 || pixel.y < 0 || pixel.x >= static_cast<int>(size.x) || pixel.y >= static_cast<int>(size.y)) return;
@@ -391,6 +438,7 @@ private:
 					sheetScrollY -= position.y - lastSheetMouse.y;
 					lastSheetMouse = position;
 				}
+				else if (sheetDragging && sheetSelecting) UpdateSheetSelection(position);
 			}
 			else if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>())
 			{
@@ -416,22 +464,6 @@ private:
 		if (length <= 0.0f) return;
 		sheetScrollX += panX * 500.0f * delta / length;
 		sheetScrollY += panY * 500.0f * delta / length;
-	}
-	// Halbtransparente Vorschau des gezogenen Tiles im Haupteditor
-	void DrawSheetGhost(sf::RenderWindow& window)
-	{
-		if (!sheetDragging || !brushTile) return;
-		sf::Texture* texture = GetCachedTexture(browser.selected);
-		if (!texture || brushRect.size.x <= 0 || brushRect.size.y <= 0) return;
-		const sf::Vector2f mouse = EditorPosition(window, sf::Mouse::getPosition(window));
-		if (!IsMapArea(mouse) || IsOverObjectPanel(mouse)) return;
-		sf::Sprite ghost(*texture);
-		ghost.setTextureRect(brushRect);
-		ghost.setScale({ 64.0f / brushRect.size.x, 64.0f / brushRect.size.y });
-		ghost.setOrigin({ brushRect.size.x * 0.5f, brushRect.size.y * 0.5f });
-		ghost.setColor(sf::Color(255, 255, 255, 170));
-		ghost.setPosition(mouse);
-		window.draw(ghost);
 	}
 	void DrawSheetWindow(const sf::Font& font)
 	{
@@ -468,7 +500,8 @@ private:
 				window.draw(box);
 			};
 			if (brushTile) outline(brushRect, sf::Color::Yellow);
-			if (const auto hover = SheetTileAt(window.mapPixelToCoords(sf::Mouse::getPosition(window)))) outline(*hover, sf::Color::Cyan);
+			if (sheetDragging && sheetSelecting) outline(sheetSelection, sf::Color::Cyan);
+			else if (const auto hover = SheetTileAt(window.mapPixelToCoords(sf::Mouse::getPosition(window)))) outline(*hover, sf::Color::Cyan);
 		}
 		sf::RectangleShape bar({ static_cast<float>(window.getSize().x), SheetContentY });
 		bar.setFillColor(sf::Color(35, 38, 45));
@@ -490,7 +523,7 @@ private:
 		char info[96];
 		std::snprintf(info, sizeof info, "Zelle %d px -> 64 px im Spiel | Ansicht x%.2f", sheetCell, sheetScale);
 		Label(window, font, info, 8, 40, 12);
-		Label(window, font, "Klick = Tile waehlen, ziehen = auf Karte setzen | WASD/Pfeile/Mitteltaste = bewegen | Mausrad = Zoom", 8, 54, 11);
+		Label(window, font, "Klick: Tile | Umschalt + Ziehen: Bereich | Auswahl auf Karte ziehen | WASD/Pfeile/Mitteltaste: bewegen | Rad: Zoom", 8, 54, 11);
 		window.display();
 	}
 
@@ -862,8 +895,6 @@ private:
 	bool Save()
 	{
 		std::string error;
-		const std::string mapPath = document.path.string();
-		if (!ValidateMapPlayerCollisionRecovery(document.map, mapPath, error)) { Error(error); return false; }
 		if (!document.Save(error)) { Error(error); return false; }
 		selectedObject = static_cast<std::size_t>(-1);
 		selectedTrigger = static_cast<std::size_t>(-1);
@@ -956,17 +987,22 @@ private:
 		}
 		if (hasLastPlacementPosition && position == lastPlacementPosition) return false;
 		std::size_t number = 1;
-		std::string id;
-		do { id = "object_" + std::to_string(number++); } while (document.HasUsedId(id));
-		MapObject object{ id, newType, position.x, position.y, browser.selected, newSolid };
-		ApplyNpcAssetDefaults(object);
-		if (brushTile)
+		auto place = [&](sf::Vector2f offset, const sf::IntRect* tile)
 		{
-			object.hasTile = true;
-			object.tileX = brushRect.position.x; object.tileY = brushRect.position.y;
-			object.tileWidth = brushRect.size.x; object.tileHeight = brushRect.size.y;
-		}
-		document.map.objects.push_back(object);
+			std::string id;
+			do { id = "object_" + std::to_string(number++); } while (document.HasUsedId(id));
+			MapObject object{ id, newType, position.x + offset.x, position.y + offset.y, browser.selected, newSolid };
+			ApplyNpcAssetDefaults(object);
+			if (tile)
+			{
+				object.hasTile = true;
+				object.tileX = tile->position.x; object.tileY = tile->position.y;
+				object.tileWidth = tile->size.x; object.tileHeight = tile->size.y;
+			}
+			document.map.objects.push_back(std::move(object));
+		};
+		if (brushTile) ForEachBrushTile([&](const sf::IntRect& tile, sf::Vector2f offset) { place(offset, &tile); });
+		else place({}, nullptr);
 		document.dirty = true;
 		lastPlacementPosition = position;
 		hasLastPlacementPosition = true;
@@ -975,6 +1011,7 @@ private:
 	}
 	void PlaceDraggedSprites(sf::Vector2f position)
 	{
+		if (IsMultiTileBrush()) return;
 		if (!hasLastPlacementPosition)
 		{
 			PlaceSelectedSprite(position);
@@ -1045,7 +1082,8 @@ private:
 		else if (key == sf::Keyboard::Key::G) ToggleSheet();
 		else if (key == sf::Keyboard::Key::P) SetMode(Mode::Spawn);
 		else if (key == sf::Keyboard::Key::T) ToggleMode(Mode::Trigger);
-		else if (key == sf::Keyboard::Key::Delete && editingWalkingArea) return;
+		else if (key == sf::Keyboard::Key::B) ToggleMode(Mode::Walls);
+		else if (key == sf::Keyboard::Key::Delete && (editingWalkingArea || mode == Mode::Walls)) return;
 		else if (key == sf::Keyboard::Key::Delete && mode == Mode::Trigger)
 		{
 			if (selectedTrigger < document.map.triggers.size())
@@ -1268,17 +1306,17 @@ private:
 		}
 		if (!IsMapArea(position) || document.path.empty()) return;
 		const sf::Vector2f pos = WorldPosition(window, event.position);
-		if (editingWalkingArea && mode == Mode::Select && selectedObject < document.map.objects.size() &&
-			document.map.objects[selectedObject].type == MapObjectType::Npc)
+		if (mode == Mode::Walls || (editingWalkingArea && mode == Mode::Select && selectedObject < document.map.objects.size() &&
+			document.map.objects[selectedObject].type == MapObjectType::Npc))
 		{
 			if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || std::abs(pos.x) >= 64000000.0f || std::abs(pos.y) >= 64000000.0f)
 			{ Error("Diese Rasterposition liegt ausserhalb des unterstuetzten Bereichs."); return; }
 			const WalkingCell cell{ static_cast<int>(std::floor(pos.x / 64.0f)), static_cast<int>(std::floor(pos.y / 64.0f)) };
-			auto& cells = document.map.objects[selectedObject].walkingCells;
+			auto& cells = mode == Mode::Walls ? document.map.wallCells : document.map.objects[selectedObject].walkingCells;
 			const auto found = std::find(cells.begin(), cells.end(), cell);
 			if (found != cells.end()) cells.erase(found);
 			else if (cells.size() < 4096) cells.push_back(cell);
-			else { Error("Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
+			else { Error(mode == Mode::Walls ? "Eine Karte darf hoechstens 4096 Wandfelder enthalten." : "Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
 			document.dirty = true;
 			return;
 		}
@@ -1362,10 +1400,17 @@ private:
 		{
 			if (document.path.empty() || browser.selected.empty())
 				Error("Bitte zuerst eine Karte oeffnen oder erstellen und ein Sprite im Asset-Browser auswaehlen.");
-			else if (document.map.defaultGroundPath != browser.selected)
+			else if (IsMultiTileBrush()) Error("Bitte genau ein Tile als Standardboden auswaehlen.");
+			else
 			{
-				document.map.defaultGroundPath = browser.selected;
-				document.dirty = true;
+				std::optional<GroundTile> tile;
+				if (brushTile) tile = GroundTile{ brushRect.position.x, brushRect.position.y, brushRect.size.x, brushRect.size.y };
+				if (document.map.defaultGroundPath != browser.selected || document.map.defaultGroundTile != tile)
+				{
+					document.map.defaultGroundPath = browser.selected;
+					document.map.defaultGroundTile = tile;
+					document.dirty = true;
+				}
 			}
 			return;
 		}
@@ -1404,11 +1449,12 @@ private:
 		std::string ground = document.map.defaultGroundPath.empty() ? "Kein Boden gesetzt" : "Aktuell: " + document.map.defaultGroundPath;
 		if (ground.size() > 54) ground = "..." + ground.substr(ground.size() - 51);
 		Label(window, font, ground, 440, 211, 11);
-		std::string selectedSprite = browser.selected.empty() ? "Kein Sprite ausgewaehlt" : "Sprite: " + browser.selected;
-		if (selectedSprite.size() > 54) selectedSprite = "..." + selectedSprite.substr(selectedSprite.size() - 51);
+		std::string selectedSprite = browser.selected.empty() ? "Kein Sprite ausgewaehlt" : IsMultiTileBrush() ? "Mehrere Tiles ausgewaehlt" : brushTile ?
+			"Tile: " + std::to_string(brushRect.position.x) + "," + std::to_string(brushRect.position.y) + " (" +
+			std::to_string(brushRect.size.x) + "x" + std::to_string(brushRect.size.y) + ")" : "Ganzes Sprite ausgewaehlt";
 		Label(window, font, selectedSprite, 440, 228, 11);
 		rectangle(440, 252, 380, 34, sf::Color(65, 70, 80));
-		Label(window, font, "Ausgewaehltes Sprite als Boden setzen", 450, 261, 13);
+		Label(window, font, "Auswahl als Boden setzen", 450, 261, 13);
 		Label(window, font, "Standardwetter (Mausrad zum Scrollen)", 440, 300, 14);
 		const auto& weather = GetWeatherEffectDefinitions();
 		const int weatherCount = static_cast<int>(weather.size()) + 1;
@@ -1644,7 +1690,7 @@ private:
 	}
 	void DrawPlacementPreview(sf::RenderWindow& window, float left, float top)
 	{
-		if (browser.selected.empty() || mode != Mode::Place || sheetDragging) return;
+		if (browser.selected.empty() || mode != Mode::Place || (sheetDragging && sheetSelecting)) return;
 		const sf::Vector2i pixel = sf::Mouse::getPosition(window);
 		const sf::Vector2f mouse = EditorPosition(window, pixel);
 		if (!IsMapArea(mouse) || IsOverObjectPanel(mouse)) return;
@@ -1661,8 +1707,16 @@ private:
 			float animationScale = 1.0f;
 			if (brushTile)
 			{
-				sprite.setTextureRect(brushRect);
-				size = { static_cast<unsigned>(brushRect.size.x), static_cast<unsigned>(brushRect.size.y) };
+				ForEachBrushTile([&](const sf::IntRect& tile, sf::Vector2f offset)
+				{
+					sprite.setTextureRect(tile);
+					sprite.setOrigin({ tile.size.x * 0.5f, tile.size.y * 0.5f });
+					sprite.setScale({ 64.0f / tile.size.x, 64.0f / tile.size.y });
+					sprite.setColor(sf::Color(255, 255, 255, 150));
+					sprite.setPosition({ position.x + offset.x - left, position.y + offset.y - top });
+					window.draw(sprite);
+				});
+				return;
 			}
 			else
 			{
@@ -1702,6 +1756,17 @@ private:
 		for (float y = std::ceil(top / 64) * 64; y < top + viewport.height; y += 64)
 		{ const float py = y - top; grid.append(sf::Vertex({ 0, py }, gridColor)); grid.append(sf::Vertex({ static_cast<float>(viewport.width), py }, gridColor)); }
 		window.draw(grid);
+		{
+			sf::RectangleShape cell({ 64.0f, 64.0f });
+			cell.setFillColor(sf::Color(220, 75, 55, 80));
+			cell.setOutlineColor(sf::Color(255, 110, 75, 180));
+			cell.setOutlineThickness(-1.0f / zoom);
+			for (const WalkingCell& position : preview.activeMap.wallCells)
+			{
+				cell.setPosition({ position.x * 64.0f - left, position.y * 64.0f - top });
+				window.draw(cell);
+			}
+		}
 		if (!pickingTarget && mode == Mode::Select && selectedObject < document.map.objects.size() &&
 			document.map.objects[selectedObject].type == MapObjectType::Npc)
 		{
@@ -1799,7 +1864,6 @@ private:
 			if (name.size() > limit) name = name.substr(0, limit - 3) + "...";
 			Label(window, font, name, (entry.folder ? 8.0f : 38.0f) + indent, y + 7, 12);
 		}
-		DrawSheetGhost(window);
 		DrawTriggerPanel(window, font);
 		DrawObjectPanel(window, font);
 		DrawMapPropertiesPanel(window, font);

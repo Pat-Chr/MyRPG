@@ -9,7 +9,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <iostream>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -323,25 +325,38 @@ inline void RenderDefaultGround(sf::RenderTarget& target, const Viewport& viewpo
     if (texture != nullptr)
     {
         sf::Sprite ground(*texture);
-        const sf::Vector2u textureSize = texture->getSize();
-
-        // Centers the sprite origin and scales it to the desired tile size.
-        if (textureSize.x > 0u && textureSize.y > 0u)
+        sf::Vector2u textureSize = texture->getSize();
+        if (game.activeMap.defaultGroundTile)
+        {
+            const GroundTile& tile = *game.activeMap.defaultGroundTile;
+            if (static_cast<unsigned long long>(tile.x) + tile.width > textureSize.x ||
+                static_cast<unsigned long long>(tile.y) + tile.height > textureSize.y)
+            {
+                static std::set<std::string> reported;
+                const std::string key = game.activeMap.defaultGroundPath + ":" + std::to_string(tile.x) + "," +
+                    std::to_string(tile.y) + "," + std::to_string(tile.width) + "," + std::to_string(tile.height);
+                if (reported.insert(key).second) std::cerr << "Ground tile outside texture: " << key << '\n';
+                texture = nullptr;
+            }
+            else
+            {
+                ground.setTextureRect(sf::IntRect({ tile.x, tile.y }, { tile.width, tile.height }));
+                textureSize = { static_cast<unsigned>(tile.width), static_cast<unsigned>(tile.height) };
+            }
+        }
+        if (texture)
         {
             ground.setOrigin({ textureSize.x * 0.5f, textureSize.y * 0.5f });
             ground.setScale({ tileSize / textureSize.x, tileSize / textureSize.y });
-        }
 
-        for (int tileY = firstTileY; tileY <= lastTileY; ++tileY)
-        {
-            for (int tileX = firstTileX; tileX <= lastTileX; ++tileX)
-            {
-                ground.setPosition(WorldToScreen(tileX * tileSize, tileY * tileSize, game, viewport));
-                target.draw(ground);
-            }
+            for (int tileY = firstTileY; tileY <= lastTileY; ++tileY)
+                for (int tileX = firstTileX; tileX <= lastTileX; ++tileX)
+                {
+                    ground.setPosition(WorldToScreen(tileX * tileSize, tileY * tileSize, game, viewport));
+                    target.draw(ground);
+                }
+            return;
         }
-
-        return;
     }
 
     // Fallback: a simple green rectangle when no texture is available.
@@ -444,8 +459,12 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
 
 inline void RenderMapObjects(sf::RenderTarget& target, const Viewport& viewport, const GameState& game)
 {
+    std::vector<const MapObject*> npcs;
     for (const MapObject& object : game.activeMap.objects)
-        RenderMapObject(target, viewport, game, object);
+        if (object.type == MapObjectType::Npc) npcs.push_back(&object);
+        else RenderMapObject(target, viewport, game, object);
+    std::stable_sort(npcs.begin(), npcs.end(), [](const MapObject* a, const MapObject* b) { return a->y < b->y; });
+    for (const MapObject* npc : npcs) RenderMapObject(target, viewport, game, *npc);
 }
 
 inline std::vector<const MapObject*> CharacterRenderOrder(const GameState& game)

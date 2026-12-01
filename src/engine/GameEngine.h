@@ -367,9 +367,38 @@ inline bool IsObjectBlockingPlayer(const MapObject& object, float playerX, float
         IsCharacterOverlappingObject(playerX, playerY, object);
 }
 
-// Checks overlapping collision boxes; only solid objects block the player.
+inline bool IsWallBlockingPosition(const MapData& map, float x, float y)
+{
+    constexpr float half = Player::hitboxSize * 0.5f;
+    const float centerY = Player::HitboxCenterY(y);
+    for (const WalkingCell& cell : map.wallCells)
+    {
+        const float left = cell.x * 64.0f, top = cell.y * 64.0f;
+        if (x + half > left && x - half < left + 64.0f &&
+            centerY + half > top && centerY - half < top + 64.0f) return true;
+    }
+    return false;
+}
+
+inline bool IsWallBlockingMovement(const MapData& map, float fromX, float fromY, float toX, float toY)
+{
+    constexpr float half = Player::hitboxSize * 0.5f;
+    const float fromCenterY = Player::HitboxCenterY(fromY), toCenterY = Player::HitboxCenterY(toY);
+    for (const WalkingCell& cell : map.wallCells)
+    {
+        const float left = cell.x * 64.0f, top = cell.y * 64.0f;
+        const bool startsInside = fromX + half > left && fromX - half < left + 64.0f &&
+            fromCenterY + half > top && fromCenterY - half < top + 64.0f;
+        if (!startsInside && (std::max)(fromX, toX) + half > left && (std::min)(fromX, toX) - half < left + 64.0f &&
+            (std::max)(fromCenterY, toCenterY) + half > top && (std::min)(fromCenterY, toCenterY) - half < top + 64.0f) return true;
+    }
+    return false;
+}
+
+// Checks overlapping collision boxes and invisible wall cells.
 inline bool IsSolidObjectBlockingPosition(const GameState& game, float playerX, float playerY)
 {
+    if (IsWallBlockingPosition(game.activeMap, playerX, playerY)) return true;
     for (const MapObject& object : game.activeMap.objects)
         if (IsObjectBlockingPlayer(object, playerX, playerY)) return true;
     return false;
@@ -382,6 +411,11 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
 {
     restored.player.x = x;
     restored.player.y = y;
+    if (IsWallBlockingPosition(restored.activeMap, x, y))
+    {
+        error = "Die gespeicherte Spielerposition liegt in einem Hindernis.";
+        return false;
+    }
     std::vector<std::size_t> blockingNpcs;
     for (std::size_t i = 0; i < restored.activeMap.objects.size(); ++i)
     {
@@ -465,33 +499,6 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
     return true;
 }
 
-inline bool ValidateMapPlayerCollisionRecovery(const MapData& map, const std::string& mapPath, std::string& error)
-{
-    for (std::size_t i = 0; i < map.objects.size(); ++i)
-    {
-        const MapObject& object = map.objects[i];
-        if (object.type != MapObjectType::Npc || !object.solid) continue;
-        std::vector<std::pair<float, float>> positions{ { object.x, object.y } };
-        if (object.walkingAreaEnabled)
-            for (const WalkingCell& cell : object.walkingCells)
-                positions.emplace_back(cell.x * 64.0f + 32.0f, cell.y * 64.0f + 32.0f);
-        for (const auto& [x, y] : positions)
-        {
-            GameState candidate{};
-            candidate.activeMap = map;
-            candidate.activeMap.objects[i].x = x;
-            candidate.activeMap.objects[i].y = y;
-            if (!TryResolvePlayerPositionCollisions(candidate, mapPath, x, y, error))
-            {
-                error = "Kollisionspruefung fuer NPC '" + object.id + "' auf Karte '" + mapPath + "' bei (" +
-                    std::to_string(x) + ", " + std::to_string(y) + ") fehlgeschlagen: " + error;
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 inline bool TryRestorePlayerPosition(GameState& game, const std::string& mapPath, float x, float y, std::string& error)
 {
     GameState restored{};
@@ -557,6 +564,7 @@ inline MapObject* InteractWithNpc(GameState& game)
 
 inline bool IsNpcPositionBlocked(const GameState& game, const MapObject& npc, float x, float y)
 {
+    if (IsWallBlockingPosition(game.activeMap, x, y)) return true;
     for (const MapObject& other : game.activeMap.objects)
     {
         if (&other != &npc && other.solid && (other.type != MapObjectType::Npc || IsNpcAlive(other)) &&
@@ -760,13 +768,15 @@ inline void UpdateGame(GameState& game, float deltaTime)
     const float previousX = game.player.x;
     const float previousY = game.player.y;
     const float nextX = game.player.x + (moveX * movementSpeed * deltaTime);
-    if (!IsSolidObjectBlockingPosition(game, nextX, game.player.y))
+    if (!IsSolidObjectBlockingPosition(game, nextX, game.player.y) &&
+        !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, nextX, game.player.y))
     {
         game.player.x = nextX;
     }
 
     const float nextY = game.player.y + (moveY * movementSpeed * deltaTime);
-    if (!IsSolidObjectBlockingPosition(game, game.player.x, nextY))
+    if (!IsSolidObjectBlockingPosition(game, game.player.x, nextY) &&
+        !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, game.player.x, nextY))
     {
         game.player.y = nextY;
     }

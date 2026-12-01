@@ -190,7 +190,7 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 	MapData loadedMap;
 	std::string line;
 	std::size_t lineNumber = 0;
-	bool hasWeather = false;
+	bool hasWeather = false, hasWallCells = false;
 
 	while (std::getline(input, line))
 	{
@@ -213,7 +213,25 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 
 		if (keyword == "GROUND")
 		{
-			lineStream >> loadedMap.defaultGroundPath; // Path to the ground sprite.
+			lineStream >> loadedMap.defaultGroundPath;
+			loadedMap.defaultGroundTile.reset();
+			std::string token;
+			while (lineStream >> token)
+			{
+				if (token.starts_with("#")) break;
+				if (!token.starts_with("tile=")) continue;
+				GroundTile tile;
+				char comma1 = 0, comma2 = 0, comma3 = 0;
+				std::istringstream values(token.substr(5));
+				values >> tile.x >> comma1 >> tile.y >> comma2 >> tile.width >> comma3 >> tile.height;
+				if (loadedMap.defaultGroundTile || values.fail() || !values.eof() || comma1 != ',' || comma2 != ',' || comma3 != ',' ||
+					tile.x < 0 || tile.y < 0 || tile.width <= 0 || tile.height <= 0)
+				{
+					std::cerr << filePath << ':' << lineNumber << ": Invalid ground tile: " << token << '\n';
+					return false;
+				}
+				loadedMap.defaultGroundTile = tile;
+			}
 			continue;
 		}
 
@@ -227,6 +245,19 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 				return false;
 			}
 			hasWeather = true;
+			continue;
+		}
+
+		if (keyword == "WALL_CELLS")
+		{
+			std::string value, extra;
+			if (hasWallCells || !(lineStream >> value) || !TryParseWalkingCells(value, loadedMap.wallCells) ||
+				((lineStream >> extra) && !extra.starts_with("#")))
+			{
+				std::cerr << filePath << ':' << lineNumber << ": Invalid WALL_CELLS directive\n";
+				return false;
+			}
+			hasWallCells = true;
 			continue;
 		}
 

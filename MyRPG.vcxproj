@@ -162,6 +162,10 @@
     <Content Include="Assets\**\*" Exclude="Assets\screenshots\**\*" />
     <None Include="Directory.Build.props" />
   </ItemGroup>
+  <ItemGroup>
+    <Text Include="session-state\files\ground_editor_test.txt" />
+    <Text Include="session-state\files\sheet_regression.txt" />
+  </ItemGroup>
   <Target Name="InstallManifestDependencies" BeforeTargets="PrepareForBuild;ClCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <Message Importance="High" Text="Installing vcpkg manifest dependencies (x64-windows) using $(MyRPGVcpkgExe)." />
     <Exec Command="&quot;$(MyRPGVcpkgExe)&quot; install --triplet x64-windows --x-wait-for-lock &quot;--x-manifest-root=$(MSBuildProjectDirectory)&quot; &quot;--x-install-root=$(MSBuildProjectDirectory)\vcpkg_installed&quot;" WorkingDirectory="$(MSBuildProjectDirectory)" />
