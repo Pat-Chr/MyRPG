@@ -351,11 +351,11 @@ private:
 			if (p.y < 6 || p.y >= 34) return;
 			if (p.x >= 70 && p.x < 100) SetSheetCell(sheetCell - 1);
 			else if (p.x >= 150 && p.x < 180) SetSheetCell(sheetCell + 1);
-			else if (p.x >= 195 && p.x < 375)
+			else if (p.x >= 195 && p.x < 420)
 			{
 				const int index = static_cast<int>((p.x - 195) / 45);
-				constexpr int presets[] = { 8, 16, 32, 64 };
-				if (index >= 0 && index < 4 && std::fmod(p.x - 195, 45.0f) < 40.0f) SetSheetCell(presets[index]);
+				constexpr int presets[] = { 8, 16, 32, 64, 128 };
+				if (index >= 0 && index < 5 && std::fmod(p.x - 195, 45.0f) < 40.0f) SetSheetCell(presets[index]);
 			}
 			return;
 		}
@@ -518,8 +518,8 @@ private:
 		button(70, 30, "-");
 		Label(window, font, std::to_string(sheetCell), 110, 10, 14);
 		button(150, 30, "+");
-		constexpr int presets[] = { 8, 16, 32, 64 };
-		for (int i = 0; i < 4; ++i) button(195.0f + 45.0f * i, 40, std::to_string(presets[i]), presets[i] == sheetCell);
+		constexpr int presets[] = { 8, 16, 32, 64, 128 };
+		for (int i = 0; i < 5; ++i) button(195.0f + 45.0f * i, 40, std::to_string(presets[i]), presets[i] == sheetCell);
 		char info[96];
 		std::snprintf(info, sizeof info, "Zelle %d px -> 64 px im Spiel | Ansicht x%.2f", sheetCell, sheetScale);
 		Label(window, font, info, 8, 40, 12);
