@@ -14,7 +14,7 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 
 ![MyRPG Screenshot vom 27.11.2026, 18:54](Assets/screenshots/Screenshot%202026-11-27%20185436.png)
 
-![MyRPG Screenshot vom 27.11.2026, 18:57](Assets/screenshots/Screenshot%202026-11-27%20185709.png)
+![MyRPG Screenshot der neu gestalteten Testmap vom 01.12.2026](Assets/screenshots/Screenshot%202026-12-01%20164002.png)
 
 ![MyRPG Screenshot vom 27.11.2026, 18:57](Assets/screenshots/Screenshot%202026-11-27%20185744.png)
 
