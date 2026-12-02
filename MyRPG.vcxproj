@@ -116,6 +116,7 @@
     <ClInclude Include="src\engine\MainMenu.h" />
     <ClInclude Include="src\engine\MapLoader.h" />
     <ClInclude Include="src\engine\MenuFont.h" />
+    <ClInclude Include="src\engine\PauseMenu.h" />
     <ClInclude Include="src\engine\SaveGameStore.h" />
     <ClInclude Include="src\engine\SettingsMenu.h" />
     <ClInclude Include="src\engine\SettingsStore.h" />

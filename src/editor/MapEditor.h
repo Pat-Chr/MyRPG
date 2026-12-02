@@ -257,7 +257,7 @@ private:
 		{ 519,  70, "Platzieren", "Sprite links waehlen; auf der Karte klicken oder ziehen, um Objekte zu platzieren.", RibbonAction::SelectMode, Mode::Place },
 		{ 594,  98, "Auswahl (Tab)", "Objekt anklicken oder ziehen. Rechts: Kollision einstellen. Entf: Objekt loeschen.", RibbonAction::SelectMode, Mode::Select },
 		{ 697,  75, "Trigger (T)", "Auf freier Stelle klicken/ziehen: Zone anlegen. Innen ziehen: bewegen. Rand ziehen: Groesse. Rechts: Ereignis beim Betreten festlegen.", RibbonAction::SelectMode, Mode::Trigger },
-		{ 777,  76, "Wand (B)", "Rasterfeld anklicken: unsichtbare Wand hinzufuegen oder entfernen. Blockiert Spieler und NPCs.", RibbonAction::SelectMode, Mode::Walls },
+		{ 777,  76, "Wand (B)", "Viertelfeld anklicken: unsichtbare Wand hinzufuegen oder entfernen. Blockiert Spieler und NPCs.", RibbonAction::SelectMode, Mode::Walls },
 		{ 858,  75, "Start (P)", "Auf die Karte klicken: Startposition fuer 'Im Spiel uebernehmen' setzen. Esc: zurueck zum bisherigen Modus.", RibbonAction::SelectMode, Mode::Spawn },
 		{ 951,  83, "Objekttyp", "Aendert den Typ des ausgewaehlten Objekts oder die Vorgabe fuer neue Objekte.", RibbonAction::ObjectType },
 		{ 1039, 124, "Sheet-Ansicht (G)", "Oeffnet das Sprite-Raster; Umschalt + Ziehen waehlt mehrere Tiles.", RibbonAction::Sheet },
@@ -1309,14 +1309,20 @@ private:
 		if (mode == Mode::Walls || (editingWalkingArea && mode == Mode::Select && selectedObject < document.map.objects.size() &&
 			document.map.objects[selectedObject].type == MapObjectType::Npc))
 		{
-			if (!std::isfinite(pos.x) || !std::isfinite(pos.y) || std::abs(pos.x) >= 64000000.0f || std::abs(pos.y) >= 64000000.0f)
+			const bool walls = mode == Mode::Walls;
+			const float cellSize = walls ? WallCellSize : 64.0f;
+			const float minIndex = walls ? static_cast<float>(WallCellMinIndex) : -1000000.0f;
+			const float maxIndex = walls ? static_cast<float>(WallCellMaxIndex) : 1000000.0f;
+			const float cellX = std::floor(pos.x / cellSize), cellY = std::floor(pos.y / cellSize);
+			if (!std::isfinite(cellX) || !std::isfinite(cellY) || cellX < minIndex || cellX > maxIndex || cellY < minIndex || cellY > maxIndex ||
+				(!walls && (std::abs(pos.x) >= 64000000.0f || std::abs(pos.y) >= 64000000.0f)))
 			{ Error("Diese Rasterposition liegt ausserhalb des unterstuetzten Bereichs."); return; }
-			const WalkingCell cell{ static_cast<int>(std::floor(pos.x / 64.0f)), static_cast<int>(std::floor(pos.y / 64.0f)) };
-			auto& cells = mode == Mode::Walls ? document.map.wallCells : document.map.objects[selectedObject].walkingCells;
+			const WalkingCell cell{ static_cast<int>(cellX), static_cast<int>(cellY) };
+			auto& cells = walls ? document.map.wallCells : document.map.objects[selectedObject].walkingCells;
 			const auto found = std::find(cells.begin(), cells.end(), cell);
 			if (found != cells.end()) cells.erase(found);
-			else if (cells.size() < 4096) cells.push_back(cell);
-			else { Error(mode == Mode::Walls ? "Eine Karte darf hoechstens 4096 Wandfelder enthalten." : "Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
+			else if (cells.size() < (walls ? MaxWallCells : 4096)) cells.push_back(cell);
+			else { Error(walls ? "Eine Karte darf hoechstens 16384 Wand-Viertelfelder enthalten." : "Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
 			document.dirty = true;
 			return;
 		}
@@ -1484,6 +1490,152 @@ private:
 		rect.setPosition(bounds.position);
 		rect.setFillColor(color);
 		target.draw(rect);
+	}
+	std::string TooltipAt(sf::Vector2f position) const
+	{
+		if (pickingTarget || renameTriggerOpen || renameNpcOpen) return {};
+		if (mapPropertiesOpen)
+		{
+			if (position.x >= 420.0f && position.x < 860.0f && position.y >= 140.0f && position.y < 660.0f)
+			{
+				if (position.y >= 188.0f && position.y < 250.0f)
+					return "Standardboden: Waehle links ein Sprite oder ein einzelnes Sheet-Tile und klicke dann auf 'Auswahl als Boden setzen'.";
+				if (position.y >= 250.0f && position.y < 288.0f)
+					return "Uebernimmt das ausgewaehlte Sprite oder Tile als wiederholten Standardboden dieser Karte.";
+				if (position.y >= 300.0f && position.y < 330.0f)
+					return "Standardwetter gilt fuer die gesamte Karte. Mit 'Kein Wetter' wird kein Wettereffekt gestartet.";
+				if (position.y >= 330.0f && position.y < 600.0f)
+					return "Waehlt den Wettereffekt, der beim Laden dieser Karte aktiv ist. Mit dem Mausrad durch die Liste scrollen.";
+				return "Karteneigenschaften schliessen: Esc oder ausserhalb des Fensters klicken.";
+			}
+			return {};
+		}
+
+		if (const RibbonButton* button = RibbonButtonAt(position))
+		{
+			if (!RibbonButtonEnabled(*button)) return "Nur im Platzier- oder Auswahlmodus verfuegbar.";
+			return button->action == RibbonAction::ObjectType ? ObjectTypeHelp() : button->help;
+		}
+
+		if (IsOverTriggerPanel(position))
+		{
+			const float y = position.y - PanelOffset;
+			if (position.x >= 1165.0f && y >= 75.0f && y < 100.0f)
+				return "Benennt die ausgewaehlte Triggerzone um. Die ID wird auch fuer ihre Monologue-Datei verwendet.";
+			if (y >= 150.0f && y < 180.0f)
+				return "Waehlt die Zielkarte fuer dieses Ereignis. 'Kein Ereignis' entfernt das bisherige Trigger-Ereignis.";
+			if (y >= 205.0f && y < 235.0f)
+				return "Waehlt einen Bildschirm- oder Magieeffekt beim Betreten. Pro Trigger ist nur ein Ereignis moeglich.";
+			if (y >= 260.0f && y < 290.0f)
+				return "Waehlt das Wetter beim Betreten. 'weather_none' schaltet Wetter aus; 'Kein Ereignis' entfernt das Ereignis.";
+			if (triggerDropdown != TriggerDropdown::None && y >= 300.0f && y < 492.0f)
+				return "Klickt einen Eintrag, um ihn als einziges Ereignis dieser Zone festzulegen. Mausrad scrollt die Liste.";
+			if (triggerDropdown == TriggerDropdown::None && y >= 340.0f && y < 374.0f)
+				return "Waehlt durch Klick auf die Zielkarte die Position, an der der Spieler nach dem Kartenwechsel erscheint.";
+			if (triggerDropdown == TriggerDropdown::None && y >= 400.0f && y < 434.0f)
+				return "Setzt das Ereignis auf Monologue und erstellt oder oeffnet die passende Dialoguedatei.";
+			if (triggerDropdown == TriggerDropdown::None && y >= 450.0f && y < 484.0f)
+				return "Oeffnet die Dialoguedatei dieser Triggerzone zum Bearbeiten.";
+			if (y >= 530.0f && y < 555.0f)
+				return "Laesst die Triggerzone sichtbar pulsieren. Die Anzeige bleibt auch im Release-Build aktiv.";
+			if (y >= 620.0f && y < 650.0f)
+				return "Umschalt halten und innerhalb der Zone ziehen, um sie auch am Rand zu verschieben.";
+			return "Triggerzone: auf der Karte anklicken oder ziehen zum Erstellen, innen ziehen zum Bewegen und Rand ziehen zum Groessenaendern.";
+		}
+
+		if (IsOverObjectPanel(position))
+		{
+			const float y = position.y - PanelOffset;
+			const bool hasObject = mode == Mode::Select && selectedObject < document.map.objects.size();
+			const MapObject* object = hasObject ? &document.map.objects[selectedObject] : nullptr;
+			if (y >= 150.0f && y < 180.0f)
+				return "Solid blockiert die Spielerfigur bei Kollisionen. Das Flag ist unabhaengig vom Objekttyp.";
+			if (object && object->type == MapObjectType::Npc)
+			{
+				if (y >= 230.0f && y < 262.0f)
+					return "Legt den optionalen Anzeigenamen des NPCs fest. Ein leerer Name blendet die Namenszeile aus.";
+				if (y >= 270.0f && y < 300.0f)
+					return "Aktiviert die begrenzte Walking Area des NPCs. Felder werden beim Betreten des Bearbeitungsmodus angezeigt.";
+				if (y >= 305.0f && y < 337.0f)
+					return "Klickt Rasterfelder auf der Karte an, um den Bewegungsbereich des NPCs hinzuzufuegen oder zu entfernen.";
+				if (y >= 390.0f && y < 424.0f)
+					return "Erstellt oder oeffnet die Begruessungs-Dialogdatei fuer diesen NPC.";
+				if (y >= 435.0f && y < 465.0f)
+					return "Der NPC kann nicht besiegt werden und behaelt seine Gesundheit dauerhaft.";
+				if (y >= 465.0f && y < 495.0f)
+					return "Ein passiver NPC greift nicht an. Das Flag aktiviert allein noch keine Angriffs-KI.";
+				if (y >= 495.0f && y < 525.0f)
+					return "Markiert den NPC als Gegner, der von Spielerangriffen getroffen werden kann.";
+				if (y >= 525.0f && y < 555.0f)
+					return "Erlaubt diesem NPC, nach dem letzten Begruessungsabsatz eine Uebernachtung mit Spielstandspeicherung anzubieten.";
+			}
+			return "Eigenschaften des ausgewaehlten Objekts.";
+		}
+
+		if (IsBrowserArea(position))
+		{
+			if (position.y >= BrowserFirstRow && position.y < BrowserFirstRow + BrowserRows * BrowserRowHeight)
+			{
+				const int row = static_cast<int>((position.y - BrowserFirstRow) / BrowserRowHeight);
+				const std::size_t index = static_cast<std::size_t>(browser.offset + row);
+				if (index < browser.visible.size())
+				{
+					const auto& entry = browser.visible[index];
+					return entry.folder ? "Ordner: " + entry.path + (browser.IsExpanded(entry.path) ? " (zum Zuklappen klicken)" : " (zum Oeffnen klicken)") :
+						"Sprite: " + entry.path + ". Anklicken waehlt es zum Platzieren aus.";
+				}
+			}
+			return "Sprite-Browser: Ordner oeffnen, ein Sprite auswaehlen und es im Platziermodus auf die Karte setzen.";
+		}
+
+		if (IsMapArea(position) && !document.path.empty())
+		{
+			if (mode == Mode::Place)
+				return browser.selected.empty() ? "Waehle zuerst links ein Sprite aus. Danach klicken oder ziehen, um es zu platzieren." :
+					"Klickt oder zieht, um das ausgewaehlte Sprite zu platzieren. Deko und Boden rasten auf dem 64-Pixel-Raster ein.";
+			if (mode == Mode::Select)
+				return editingWalkingArea ? "Walking Area: Rasterfelder anklicken, um sie hinzuzufuegen oder zu entfernen. Esc beendet die Bearbeitung." :
+				"Klickt ein Objekt an, um es auszuwaehlen; zieht es zum Verschieben. Entf loescht das ausgewaehlte Objekt.";
+			if (mode == Mode::Trigger)
+				return "Trigger: auf freier Flaeche klicken und ziehen zum Erstellen. Innen ziehen bewegt, am Rand ziehen aendert die Groesse.";
+			if (mode == Mode::Walls)
+				return "Klickt ein Viertelfeld an, um dort eine unsichtbare, Spieler und NPCs blockierende Wand hinzuzufuegen oder zu entfernen.";
+			return "Klickt auf die Karte, um den Startpunkt fuer 'Im Spiel uebernehmen' festzulegen. Esc kehrt zum vorherigen Modus zurueck.";
+		}
+		return {};
+	}
+	static std::string WrapTooltip(const std::string& value)
+	{
+		std::string wrapped;
+		std::size_t column = 0;
+		for (const char character : value)
+		{
+			if (character == '\n') { wrapped += character; column = 0; }
+			else
+			{
+				if (column >= 52 && character == ' ') { wrapped += '\n'; column = 0; }
+				else if (column >= 58) { wrapped += '\n'; column = 0; }
+				wrapped += character;
+				++column;
+			}
+		}
+		return wrapped;
+	}
+	void DrawTooltip(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f position, const std::string& message) const
+	{
+		const std::string wrapped = WrapTooltip(message);
+		sf::Text text(font, wrapped, 12);
+		const sf::Vector2f textSize = text.getLocalBounds().size;
+		const float width = textSize.x + 16.0f, height = textSize.y + 12.0f;
+		float x = position.x + 14.0f, y = position.y + 18.0f;
+		if (x + width > EditorWidth) x = position.x - width - 14.0f;
+		if (y + height > EditorHeight) y = position.y - height - 12.0f;
+		x = std::clamp(x, 4.0f, EditorWidth - width - 4.0f);
+		y = std::clamp(y, 4.0f, EditorHeight - height - 4.0f);
+		FillRect(window, { { x, y }, { width, height } }, sf::Color(25, 30, 39, 248));
+		text.setPosition({ x + 8.0f, y + 6.0f });
+		text.setFillColor(sf::Color(245, 247, 250));
+		window.draw(text);
 	}
 	void DrawRibbon(sf::RenderWindow& window, const sf::Font& font) const
 	{
@@ -1756,14 +1908,24 @@ private:
 		for (float y = std::ceil(top / 64) * 64; y < top + viewport.height; y += 64)
 		{ const float py = y - top; grid.append(sf::Vertex({ 0, py }, gridColor)); grid.append(sf::Vertex({ static_cast<float>(viewport.width), py }, gridColor)); }
 		window.draw(grid);
+		if (!pickingTarget && mode == Mode::Walls)
 		{
-			sf::RectangleShape cell({ 64.0f, 64.0f });
+			sf::VertexArray quarterGrid(sf::PrimitiveType::Lines);
+			const sf::Color quarterColor(255, 255, 255, 25);
+			for (float x = std::ceil(left / WallCellSize) * WallCellSize; x < left + viewport.width; x += WallCellSize)
+			{ const float px = x - left; quarterGrid.append(sf::Vertex({ px, 0 }, quarterColor)); quarterGrid.append(sf::Vertex({ px, static_cast<float>(viewport.height) }, quarterColor)); }
+			for (float y = std::ceil(top / WallCellSize) * WallCellSize; y < top + viewport.height; y += WallCellSize)
+			{ const float py = y - top; quarterGrid.append(sf::Vertex({ 0, py }, quarterColor)); quarterGrid.append(sf::Vertex({ static_cast<float>(viewport.width), py }, quarterColor)); }
+			window.draw(quarterGrid);
+		}
+		{
+			sf::RectangleShape cell({ WallCellSize, WallCellSize });
 			cell.setFillColor(sf::Color(220, 75, 55, 80));
 			cell.setOutlineColor(sf::Color(255, 110, 75, 180));
 			cell.setOutlineThickness(-1.0f / zoom);
 			for (const WalkingCell& position : preview.activeMap.wallCells)
 			{
-				cell.setPosition({ position.x * 64.0f - left, position.y * 64.0f - top });
+				cell.setPosition({ position.x * WallCellSize - left, position.y * WallCellSize - top });
 				window.draw(cell);
 			}
 		}
@@ -1881,6 +2043,12 @@ private:
 			Label(window, font, "Objektposition: " + std::to_string(static_cast<int>(object.x)) + ", " + std::to_string(static_cast<int>(object.y)), BrowserWidth + 10, StatusTop + 6, 12, statusText);
 		}
 		Label(window, font, "WASD / Pfeile / Mitteltaste: Ansicht bewegen    |    Mausrad: Zoom", 805, StatusTop + 6, 12, statusText);
+		if (window.hasFocus())
+		{
+			const sf::Vector2f mousePosition = EditorPosition(window, sf::Mouse::getPosition(window));
+			const std::string tooltip = TooltipAt(mousePosition);
+			if (!tooltip.empty()) DrawTooltip(window, font, mousePosition, tooltip);
+		}
 		std::string title = document.path.empty() ? "Keine Karte" : document.path.filename().string();
 		if (document.dirty) title += " *";
 		window.setTitle("Map-Editor - " + title + " | Spielordner: " + root.string());

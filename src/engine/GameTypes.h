@@ -2,6 +2,7 @@
 
 #include "../BuildConfig.h"
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <vector>
@@ -103,6 +104,11 @@ struct WalkingCell
 	int y = 0;
 	bool operator==(const WalkingCell&) const = default;
 };
+
+inline constexpr float WallCellSize = 32.0f;
+inline constexpr int WallCellMinIndex = -2000000;
+inline constexpr int WallCellMaxIndex = 2000001;
+inline constexpr std::size_t MaxWallCells = 16384;
 
 // An individual object on the map.
 struct MapObject

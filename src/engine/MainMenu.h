@@ -236,11 +236,7 @@ private:
 	Action HandleSaveKey(sf::Keyboard::Key key, bool fromKeyboard)
 	{
 		using Key = sf::Keyboard::Key;
-		if (key == Key::Escape)
-		{
-			if (saving) return Action::CloseSaveList;
-			CloseSaves();
-		}
+		if (key == Key::Escape) return Action::CloseSaveList;
 		else if (saving && key == Key::N) OpenSaveName(fromKeyboard);
 		else if (SelectedSave())
 		{
@@ -267,11 +263,7 @@ private:
 				return Action::None;
 			}
 		}
-		if (SaveControlBounds(2, resolution).contains(position))
-		{
-			if (saving) return Action::CloseSaveList;
-			CloseSaves();
-		}
+		if (SaveControlBounds(2, resolution).contains(position)) return Action::CloseSaveList;
 		else if (saving && NewSaveBounds(resolution).contains(position)) OpenSaveName(false);
 		else if (SelectedSave())
 		{

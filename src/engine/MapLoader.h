@@ -6,8 +6,10 @@
 #include <cmath>
 #include <fstream>
 #include <iostream>
+#include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 
 #include "Combat.h"
 #include "GameTypes.h"
@@ -51,10 +53,12 @@ inline bool DecodeObjectName(const std::string& encoded, std::string& name)
 	return true;
 }
 
-inline bool TryParseWalkingCells(const std::string& value, std::vector<WalkingCell>& cells)
+inline bool TryParseWalkingCells(const std::string& value, std::vector<WalkingCell>& cells,
+	int minIndex = -1000000, int maxIndex = 1000000, std::size_t maxCells = 4096)
 {
 	if (value.empty()) return false;
 	std::vector<WalkingCell> parsed;
+	std::set<std::pair<int, int>> seen;
 	std::size_t start = 0;
 	while (start < value.size())
 	{
@@ -67,8 +71,8 @@ inline bool TryParseWalkingCells(const std::string& value, std::vector<WalkingCe
 		const auto x = std::from_chars(base + start, base + comma, cell.x);
 		const auto y = std::from_chars(base + comma + 1, base + limit, cell.y);
 		if (x.ec != std::errc{} || x.ptr != base + comma || y.ec != std::errc{} || y.ptr != base + limit ||
-			std::abs(static_cast<long long>(cell.x)) > 1000000 || std::abs(static_cast<long long>(cell.y)) > 1000000 ||
-			parsed.size() >= 4096 || std::find(parsed.begin(), parsed.end(), cell) != parsed.end()) return false;
+			cell.x < minIndex || cell.x > maxIndex || cell.y < minIndex || cell.y > maxIndex ||
+			parsed.size() >= maxCells || !seen.emplace(cell.x, cell.y).second) return false;
 		parsed.push_back(cell);
 		if (end == std::string::npos) break;
 		start = end + 1;
@@ -248,15 +252,27 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 			continue;
 		}
 
-		if (keyword == "WALL_CELLS")
+		if (keyword == "WALL_CELLS" || keyword == "WALL_QUARTER_CELLS")
 		{
 			std::string value, extra;
-			if (hasWallCells || !(lineStream >> value) || !TryParseWalkingCells(value, loadedMap.wallCells) ||
+			std::vector<WalkingCell> cells;
+			const bool legacy = keyword == "WALL_CELLS";
+			if (hasWallCells || !(lineStream >> value) ||
+				!(legacy ? TryParseWalkingCells(value, cells) :
+					TryParseWalkingCells(value, cells, WallCellMinIndex, WallCellMaxIndex, MaxWallCells)) ||
 				((lineStream >> extra) && !extra.starts_with("#")))
 			{
-				std::cerr << filePath << ':' << lineNumber << ": Invalid WALL_CELLS directive\n";
+				std::cerr << filePath << ':' << lineNumber << ": Invalid " << keyword << " directive\n";
 				return false;
 			}
+			if (legacy)
+			{
+				for (const WalkingCell& cell : cells)
+					for (int dy = 0; dy < 2; ++dy)
+						for (int dx = 0; dx < 2; ++dx)
+							loadedMap.wallCells.push_back({ cell.x * 2 + dx, cell.y * 2 + dy });
+			}
+			else loadedMap.wallCells = std::move(cells);
 			hasWallCells = true;
 			continue;
 		}

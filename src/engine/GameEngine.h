@@ -373,9 +373,9 @@ inline bool IsWallBlockingPosition(const MapData& map, float x, float y)
     const float centerY = Player::HitboxCenterY(y);
     for (const WalkingCell& cell : map.wallCells)
     {
-        const float left = cell.x * 64.0f, top = cell.y * 64.0f;
-        if (x + half > left && x - half < left + 64.0f &&
-            centerY + half > top && centerY - half < top + 64.0f) return true;
+        const float left = cell.x * WallCellSize, top = cell.y * WallCellSize;
+        if (x + half > left && x - half < left + WallCellSize &&
+            centerY + half > top && centerY - half < top + WallCellSize) return true;
     }
     return false;
 }
@@ -386,11 +386,11 @@ inline bool IsWallBlockingMovement(const MapData& map, float fromX, float fromY,
     const float fromCenterY = Player::HitboxCenterY(fromY), toCenterY = Player::HitboxCenterY(toY);
     for (const WalkingCell& cell : map.wallCells)
     {
-        const float left = cell.x * 64.0f, top = cell.y * 64.0f;
-        const bool startsInside = fromX + half > left && fromX - half < left + 64.0f &&
-            fromCenterY + half > top && fromCenterY - half < top + 64.0f;
-        if (!startsInside && (std::max)(fromX, toX) + half > left && (std::min)(fromX, toX) - half < left + 64.0f &&
-            (std::max)(fromCenterY, toCenterY) + half > top && (std::min)(fromCenterY, toCenterY) - half < top + 64.0f) return true;
+        const float left = cell.x * WallCellSize, top = cell.y * WallCellSize;
+        const bool startsInside = fromX + half > left && fromX - half < left + WallCellSize &&
+            fromCenterY + half > top && fromCenterY - half < top + WallCellSize;
+        if (!startsInside && (std::max)(fromX, toX) + half > left && (std::min)(fromX, toX) - half < left + WallCellSize &&
+            (std::max)(fromCenterY, toCenterY) + half > top && (std::min)(fromCenterY, toCenterY) - half < top + WallCellSize) return true;
     }
     return false;
 }

@@ -21,6 +21,7 @@
 #include "src/engine/GameEngine.h"
 #include "src/engine/GameRenderer.h"
 #include "src/engine/MainMenu.h"
+#include "src/engine/PauseMenu.h"
 #include "src/engine/SaveGameStore.h"
 #include "src/engine/SettingsMenu.h"
 #include "src/engine/SoundEffects.h"
@@ -133,6 +134,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     L"MyRPG", MB_OK | MB_ICONERROR);
         return 1;
     }
+    PauseMenu pauseMenu;
 
     GameState game{};
     DialogueBox dialogue;
@@ -145,6 +147,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     bool pendingSavepoint = false;
     std::string savepointSpeaker;
     bool saveListOpen = false;
+    bool saveListFromPause = false;
     bool nightFadeActive = false;
     float nightFadeTime = 0.0f;
     constexpr float nightFadeDuration = 1.2f;
@@ -179,6 +182,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         playtimeSeconds = seconds;
         playtimeComplete = complete;
         mainMenu.Reset();
+        pauseMenu.Close();
+        saveListFromPause = false;
         inMainMenu = false;
         frameClock.restart();
         playtimeClock.restart();
@@ -217,9 +222,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         beginGame(id, std::move(position.name), position.playtimeSeconds.value_or(0.0), position.playtimeComplete);
         return true;
     };
-    const auto openSettings = [&]()
+    const auto openSettings = [&](bool fromPauseMenu = false)
     {
-        if (settingsMenu.Open(inMainMenu))
+        if (settingsMenu.Open(inMainMenu, fromPauseMenu))
         {
             if (!inMainMenu)
             {
@@ -235,6 +240,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             playtimeClock.restart();
         }
     };
+    const auto openPauseMenu = [&]()
+    {
+        if (pauseMenu.Open())
+        {
+            SetMovementState(game.input, false, false, false, false);
+            game.player.moving = false;
+        }
+        else
+        {
+            MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer das Pausenmenue konnte nicht geladen werden.",
+                        L"MyRPG", MB_OK | MB_ICONERROR);
+            frameClock.restart();
+            playtimeClock.restart();
+        }
+    };
     // Converts menu actions into game-state changes and delegates file operations to the store.
     const auto handleMainMenuAction = [&](MainMenu::Action action)
     {
@@ -242,6 +262,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         if (action == MainMenu::Action::ExitGame)
         {
             window.close();
+        }
+        else if (action == MainMenu::Action::CloseSaveList)
+        {
+            mainMenu.CloseSaveList();
         }
         else if (action == MainMenu::Action::OpenNewGame)
         {
@@ -289,6 +313,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         {
             mainMenu.CloseSaveList();
             saveListOpen = false;
+            if (saveListFromPause)
+            {
+                saveListFromPause = false;
+                pauseMenu.Open();
+            }
             frameClock.restart();
             playtimeClock.restart();
             return;
@@ -372,6 +401,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         activeSave.reset();
         activeSaveName.clear();
         settingsMenu.Close();
+        pauseMenu.Close();
+        saveListFromPause = false;
         mainMenu.Reset();
         inMainMenu = true;
         frameClock.restart();
@@ -395,13 +426,37 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             frameClock.restart();
         }
     };
+    const auto handlePauseMenuAction = [&](PauseMenu::Action action)
+    {
+        if (action == PauseMenu::Action::Load)
+        {
+            std::vector<SaveGameSlot> slots;
+            std::string error;
+            if (saveGameStore.List(slots, error))
+            {
+                mainMenu.OpenSaves(std::move(slots));
+                pauseMenu.Close();
+                saveListOpen = true;
+                saveListFromPause = true;
+            }
+            else showSaveGameError(error);
+        }
+        else if (action == PauseMenu::Action::Settings)
+        {
+            openSettings(true);
+        }
+        else if (action == PauseMenu::Action::MainMenu)
+        {
+            returnToMainMenu();
+        }
+    };
 
     // SFML events (key presses, text, and clicks) are processed first;
     // Held movement keys are queried separately per frame below.
     while (window.isOpen())
     {
         const auto elapsedPlayMicroseconds = playtimeClock.restart().asMicroseconds();
-        if (!inMainMenu && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
+        if (!inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
             playtimeSeconds += static_cast<double>(elapsedPlayMicroseconds) / 1000000.0;
         bool dialogueClosedThisFrame = false;
         const auto finishDialogue = [&](bool completed)
@@ -437,7 +492,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             std::optional<sf::Event::KeyPressed> controllerKey;
             if (window.hasFocus() && !nightFadeActive && !settingsMenu.IsBinding())
             {
-                const bool menu = inMainMenu || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen();
+                const bool menu = inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen();
                 if (const auto translated = controllerInput.Translate(*event, settingsMenu.GetSettings(), menu))
                 {
                     controllerKey.emplace();
@@ -499,7 +554,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     continue;
                 }
 
-                if (inMainMenu || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen() ||
+                if (inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen() ||
                     key->code == sf::Keyboard::Key::Escape)
                 {
                     soundEffects.PlayClick();
@@ -526,6 +581,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     handleSaveListAction(mainMenu.HandleKey(key->code, !controllerKey));
                     if (!saveListOpen) dialogueClosedThisFrame = true;
                 }
+                else if (pauseMenu.IsOpen())
+                {
+                    handlePauseMenuAction(pauseMenu.HandleKey(key->code));
+                }
                 else if (dialogue.IsOpen())
                 {
                     if (dialogue.IsChoice()) finishSaveChoice(dialogue.HandleChoiceKey(key->code));
@@ -537,7 +596,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 }
                 else if (key->code == sf::Keyboard::Key::Escape)
                 {
-                    openSettings();
+                    openPauseMenu();
                 }
 #ifdef MYRPG_MAP_EDITOR
                 // The editor is available directly in Debug; in Release, saved authorization
@@ -619,7 +678,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     // Converts window pixels to logical game coordinates so clicks
                     // are evaluated correctly with scaling and letterbox borders.
                     const sf::Vector2f position = window.mapPixelToCoords(mouseButton->position);
-                    if (inMainMenu || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen())
+                    if (inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen())
                     {
                         soundEffects.PlayClick();
                     }
@@ -635,6 +694,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     {
                         handleSaveListAction(mainMenu.HandleClick(position, baseResolution));
                         if (!saveListOpen) dialogueClosedThisFrame = true;
+                    }
+                    else if (pauseMenu.IsOpen())
+                    {
+                        handlePauseMenuAction(pauseMenu.HandleClick(position, baseResolution));
                     }
                     else if (dialogue.IsOpen())
                     {
@@ -656,7 +719,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // Movement is possible only in active gameplay with menus and dialogues closed.
         // When focus is lost, all directions become false and the character stops immediately.
-        const bool hasFocus = window.hasFocus() && !inMainMenu && !settingsMenu.IsOpen() && !saveListOpen &&
+        const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
             !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
         const GameSettings currentSettings = settingsMenu.GetSettings();
         const auto joystick = hasFocus && currentSettings.controllerEnabled ? ControllerInput::ActiveJoystick(currentSettings) : std::nullopt;
@@ -683,7 +746,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             nightFadeTime += (std::min)(deltaTime, 0.05f);
             if (nightFadeTime >= nightFadeDuration) nightFadeActive = false;
         }
-        if (!inMainMenu && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive)
+        if (!inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() &&
+            !dialogueClosedThisFrame && !nightFadeActive)
         {
             UpdateGame(game, deltaTime);
             if (!game.pendingMonologue.empty())
@@ -755,6 +819,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             else if (dialogue.IsOpen())
             {
                 dialogue.Draw(window, baseResolution);
+            }
+            else if (pauseMenu.IsOpen())
+            {
+                pauseMenu.Draw(window, baseResolution);
             }
             if (nightFadeActive)
             {

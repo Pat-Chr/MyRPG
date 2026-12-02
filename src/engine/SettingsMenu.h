@@ -51,7 +51,7 @@ public:
 		return settings;
 	}
 
-	bool Open(bool fromMainMenu = false)
+	bool Open(bool fromMainMenu = false, bool fromPauseMenu = false)
 	{
 		if (!fontLoaded)
 		{
@@ -63,6 +63,7 @@ public:
 		}
 
 		openedFromMainMenu = fromMainMenu;
+		openedFromPauseMenu = fromPauseMenu;
 		open = true;
 		return true;
 	}
@@ -169,7 +170,7 @@ public:
 				controllerEnabled = !controllerEnabled;
 				return Action::SettingsChanged;
 			}
-			if (selected == 4) return confirm ? (openedFromMainMenu ? Action::Close : Action::MainMenu) : Action::None;
+			if (selected == 4) return confirm ? (openedFromMainMenu || openedFromPauseMenu ? Action::Close : Action::MainMenu) : Action::None;
 			if (selected == 3)
 			{
 				if (confirm) { controllerMenu = true; selected = 0; }
@@ -246,7 +247,7 @@ public:
 				else if (index == 1) label = GameSettings::fpsLimits[fpsLimitIndex] == 0u ? "FPS-Limit: Unbegrenzt" : "FPS-Limit: " + std::to_string(GameSettings::fpsLimits[fpsLimitIndex]);
 				else if (index == 2) label = showFps ? "FPS-Anzeige: An" : "FPS-Anzeige: Aus";
 				else if (index == 3) label = "Controller-Einstellungen ...";
-				else label = openedFromMainMenu ? "Zurueck" : "Zum Hauptmenue";
+				else label = openedFromMainMenu || openedFromPauseMenu ? "Zurueck" : "Zum Hauptmenue";
 			}
 			else if (index == 0) label = controllerEnabled ? "Controller: An" : "Controller: Aus";
 			else if (index == 1)
@@ -286,8 +287,8 @@ public:
 
 		sf::Text instructions(font, controllerMenu ?
 			"Hoch / Runter: Auswahl; Enter / Klick: Aendern\nRichtung: Taste, Stick oder Steuerkreuz; Esc: Zurueck" :
-			(openedFromMainMenu ?
-			"Hoch / Runter: Auswahl; Links / Rechts: Aendern\nEnter / Leertaste / Klick: Auswaehlen\nEsc: Zurueck zum Hauptmenue" :
+			(openedFromMainMenu || openedFromPauseMenu ?
+			"Hoch / Runter: Auswahl; Links / Rechts: Aendern\nEnter / Leertaste / Klick: Auswaehlen\nEsc: Zurueck zum uebergeordneten Menue" :
 			"Hoch / Runter: Auswahl; Links / Rechts: Aendern\nEnter / Leertaste / Klick: Auswaehlen\nEsc: Zurueck zum Spiel"), 18);
 		instructions.setPosition({ width * 0.5f - 280.0f, height * 0.5f + panelHeight * 0.5f - 75.0f });
 		target.draw(instructions);
@@ -315,6 +316,7 @@ private:
 	bool fontLoaded = false;
 	bool open = false;
 	bool openedFromMainMenu = false;
+	bool openedFromPauseMenu = false;
 	bool verticalSync = false;
 	bool showFps = true;
 #if defined(MYRPG_MAP_EDITOR) && !defined(_DEBUG)

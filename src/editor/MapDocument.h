@@ -276,7 +276,7 @@ public:
 			std::istringstream fields(line.text);
 			std::string keyword;
 			fields >> keyword;
-			if (keyword == "WALL_CELLS")
+			if (keyword == "WALL_CELLS" || keyword == "WALL_QUARTER_CELLS")
 			{
 				wallsWritten = true;
 				if (map.wallCells == originalWallCells) output += line.text + line.ending;
@@ -423,7 +423,7 @@ private:
 	}
 	static std::string FormatWallCells(const std::vector<WalkingCell>& cells)
 	{
-		std::string result = "WALL_CELLS ";
+		std::string result = "WALL_QUARTER_CELLS ";
 		for (std::size_t i = 0; i < cells.size(); ++i)
 		{
 			if (i) result += ';';
