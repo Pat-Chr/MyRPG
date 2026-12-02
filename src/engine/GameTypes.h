@@ -31,6 +31,7 @@ inline constexpr PlayerDirection CardinalPlayerDirection(PlayerDirection directi
 	}
 }
 
+// Converts diagonal facing to the horizontal cardinal direction used by melee checks.
 // Player information with position and movement speed.
 struct Player
 {
@@ -58,6 +59,7 @@ struct Player
 	static constexpr float hitboxSize = 24.0f;
 	static constexpr float hitboxOffsetY = 20.0f; // Positive values shift it downward.
 
+	// Returns the vertical center of the player's collision box at the given sprite position.
 	static constexpr float HitboxCenterY(float playerY) { return playerY + hitboxOffsetY; }
 
 	PlayerDirection direction = PlayerDirection::Down;

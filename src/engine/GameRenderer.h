@@ -48,14 +48,9 @@ inline sf::Vector2f WorldToScreen(float worldX, float worldY, const GameState& g
 }
 
 /**
- * @brief Loads and caches SFML textures for efficient rendering.
- * 
- * Uses a thread-safe unordered map to cache loaded textures. It avoids repeated
- * file loads and reduces GPU overhead for frequent texture access. Textures use
- * setSmooth(false) for pixel-exact rendering without naive interpolation.
- * 
- * @param path Path to the texture file in the filesystem.
- * @return sf::Texture* Pointer to the loaded texture, or nullptr on load/cache failure.
+ * @brief Loads and caches a texture by path for reuse during rendering.
+ *
+ * Newly loaded textures use nearest-neighbor sampling. Returns nullptr when loading fails.
  */
 inline sf::Texture* GetCachedTexture(const std::string& path)
 {
@@ -84,7 +79,7 @@ inline sf::Texture* GetCachedTexture(const std::string& path)
     return &created->second;
 }
 
-// The NPC file contains all directions and optional walking animations.
+// Validates and caches NPC animation clips, then selects the clip matching its current state.
 inline const SpriteAnimation* GetNpcAnimation(const MapObject& object, const sf::Texture& texture)
 {
     if (object.type != MapObjectType::Npc || object.hasTile) return nullptr;
@@ -143,11 +138,13 @@ inline const SpriteAnimation* GetNpcAnimation(const MapObject& object, const sf:
     return &*(*found->second)[clip];
 }
 
+// Computes the looping frame index from elapsed animation time and frame duration.
 inline std::size_t GetAnimationFrameIndex(const SpriteAnimation& animation, double elapsed)
 {
     return static_cast<std::size_t>(std::fmod(elapsed / animation.frameDuration, static_cast<double>(animation.frames.size())));
 }
 
+// Returns the sprite-sheet rectangle for the animation frame active at the given time.
 inline sf::IntRect GetNpcFrame(const SpriteAnimation& animation, double elapsed)
 {
     return animation.frames[GetAnimationFrameIndex(animation, elapsed)];
@@ -159,6 +156,7 @@ struct SpriteShadowData
     std::vector<float> bottoms;
 };
 
+// Builds blurred alpha-mask shadow textures and visible-foot offsets for each animation frame.
 inline SpriteShadowData BuildSpriteShadowData(const SpriteAnimation& animation, const sf::Texture& texture, const char* owner)
 {
     constexpr int shadowBlurX = 3;
@@ -258,6 +256,7 @@ inline SpriteShadowData BuildSpriteShadowData(const SpriteAnimation& animation, 
     return data;
 }
 
+// Draws a cached frame shadow aligned to the sprite's visible bottom edge.
 inline void DrawSpriteShadow(sf::RenderTarget& target, const SpriteShadowData& data, std::size_t frameIndex,
                              const sf::IntRect& frame, const sf::Vector2f& spritePosition,
                              float scaleX, float scaleY)
@@ -277,6 +276,7 @@ inline void DrawSpriteShadow(sf::RenderTarget& target, const SpriteShadowData& d
     target.draw(shadow);
 }
 
+// Returns lazily built shadow data cached for an NPC sprite, direction, and animation state.
 inline const SpriteShadowData* GetNpcShadowData(const MapObject& object, const SpriteAnimation& animation, const sf::Texture& texture)
 {
     static std::unordered_map<std::string, std::optional<SpriteShadowData>> cache;
@@ -291,18 +291,10 @@ inline const SpriteShadowData* GetNpcShadowData(const MapObject& object, const S
 }
 
 /**
- * @brief Renders the default ground beneath the map.
- * 
- * Loads the ground texture from the configured path and renders every tile visible
- * around the player. The calculation area extends two tiles beyond the viewport
- * for seamless edge rendering.
- * 
- * If no texture is configured or loading fails, a simple green rectangle
- * (sf::Color(72, 152, 76)) is used as the fallback.
- * 
- * @param target SFML target used for rendering, for example a window or RenderTarget.
- * @param viewport Current viewport dimensions.
- * @param game Current game state containing the ground texture path.
+ * @brief Renders the map's default ground over the visible area with a one-tile margin.
+ *
+ * Uses the configured texture or tile rectangle when available, and falls back to
+ * a solid green tile when the texture or configured tile cannot be used.
  */
 inline void RenderDefaultGround(sf::RenderTarget& target, const Viewport& viewport, const GameState& game)
 {
@@ -374,6 +366,7 @@ inline void RenderDefaultGround(sf::RenderTarget& target, const Viewport& viewpo
     }
 }
 
+// Draws one map object with its animation and shadow, or a colored fallback if its texture is unavailable.
 inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, const GameState& game,
                             const MapObject& object)
 {
@@ -457,6 +450,7 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
     }
 }
 
+// Draws non-NPC objects first, then NPCs sorted by world Y for depth ordering.
 inline void RenderMapObjects(sf::RenderTarget& target, const Viewport& viewport, const GameState& game)
 {
     std::vector<const MapObject*> npcs;
@@ -467,6 +461,7 @@ inline void RenderMapObjects(sf::RenderTarget& target, const Viewport& viewport,
     for (const MapObject* npc : npcs) RenderMapObject(target, viewport, game, *npc);
 }
 
+// Returns NPCs and a null player marker sorted together by world Y for depth rendering.
 inline std::vector<const MapObject*> CharacterRenderOrder(const GameState& game)
 {
     std::vector<const MapObject*> characters;
@@ -483,10 +478,10 @@ inline std::vector<const MapObject*> CharacterRenderOrder(const GameState& game)
 }
 
 /**
- * @brief Rendert leuchtende Trigger-Zonen (Option `glow` im TRIGGER-Befehl) per Fragment-Shader.
+ * @brief Renders glowing trigger zones with a pulsing fragment shader.
  *
- * Works in Release builds as well. Without shader support, a simple
- * additives Rechteck als Fallback gezeichnet.
+ * This visual effect is available in Release builds. If shaders are unavailable,
+ * an additive translucent rectangle is drawn instead.
  */
 inline void RenderTriggerGlow(sf::RenderTarget& target, const Viewport& viewport, const GameState& game)
 {

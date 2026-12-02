@@ -211,6 +211,7 @@ public:
 		return true;
 	}
 
+	// Persists settings atomically while retaining JSON fields this version does not manage.
 	bool Save(const GameSettings& settings, std::string& error)
 	{
 		if (!writable)

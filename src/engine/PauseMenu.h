@@ -11,6 +11,7 @@ class PauseMenu
 public:
 	enum class Action { None, Load, Settings, MainMenu };
 
+	// Loads the menu font on first use and opens the pause overlay.
 	bool Open()
 	{
 		if (!fontLoaded)
@@ -26,9 +27,13 @@ public:
 		return true;
 	}
 
+	// Closes the overlay and resets its highlighted item.
 	void Close() { open = false; selected = 0; }
+
+	// Returns whether the pause overlay is currently active.
 	bool IsOpen() const { return open; }
 
+	// Updates selection or returns the action chosen with the keyboard.
 	Action HandleKey(sf::Keyboard::Key key)
 	{
 		if (key == sf::Keyboard::Key::Escape)
@@ -48,6 +53,7 @@ public:
 		return Action::None;
 	}
 
+	// Selects and returns the action under the pointer, if any.
 	Action HandleClick(sf::Vector2f position, sf::Vector2u resolution)
 	{
 		for (std::size_t index = 0; index < Buttons.size(); ++index)
@@ -61,6 +67,7 @@ public:
 		return Action::None;
 	}
 
+	// Draws the dimmed game overlay and pause-menu buttons.
 	void Draw(sf::RenderTarget& target, sf::Vector2u resolution) const
 	{
 		const float width = static_cast<float>(resolution.x);

@@ -14,6 +14,7 @@ public:
 		ControllerDeviceId id;
 	};
 
+	// Lists connected joysticks with stable identity data for settings selection.
 	static std::vector<Device> ConnectedDevices()
 	{
 		std::vector<Device> devices;
@@ -31,6 +32,7 @@ public:
 		return devices;
 	}
 
+	// Selects the saved joystick by identity, or the first connected device in automatic mode.
 	static std::optional<unsigned int> ActiveJoystick(const GameSettings& settings)
 	{
 		unsigned int occurrence = 0;
@@ -47,13 +49,15 @@ public:
 		return std::nullopt;
 	}
 
+	// Checks whether the configured joystick button for an action is currently pressed.
 	static bool ButtonHeld(const GameSettings& settings, unsigned int id, ControllerAction action)
 	{
 		const int button = settings.controllerButtons[static_cast<std::size_t>(action)];
 		return button >= 0 && static_cast<unsigned int>(button) < sf::Joystick::getButtonCount(id) &&
-			sf::Joystick::isButtonPressed(id, static_cast<unsigned int>(button));
+			sf::Joystick::isButtonPressed(id,			static_cast<unsigned int>(button));
 	}
 
+	// Maps an axis direction to its configured action, falling back to default movement mappings.
 	static std::optional<ControllerAction> AxisAction(const GameSettings& settings, sf::Joystick::Axis axis, int direction)
 	{
 		if (direction == 0) return std::nullopt;
@@ -67,6 +71,7 @@ public:
 		return std::nullopt;
 	}
 
+	// Checks buttons and available joystick axes for a held movement action.
 	static bool DirectionHeld(const GameSettings& settings, unsigned int id, ControllerAction action)
 	{
 		if (ButtonHeld(settings, id, action)) return true;
@@ -81,6 +86,7 @@ public:
 		return false;
 	}
 
+	// Translates events from the selected controller into keyboard actions used by the game UI.
 	std::optional<sf::Keyboard::Key> Translate(const sf::Event& event, const GameSettings& settings, bool menu)
 	{
 		if (!settings.controllerEnabled ||
@@ -135,6 +141,7 @@ public:
 		return std::nullopt;
 	}
 
+	// Clears axis edge-detection state when controller input context changes.
 	void Reset() { axisDirections.fill(0); lastJoystick.reset(); }
 
 private:

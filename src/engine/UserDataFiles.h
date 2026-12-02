@@ -11,6 +11,7 @@
 
 namespace UserDataFiles
 {
+	// Resolves a user-data filename beneath %LOCALAPPDATA%\\MyRPG.
 	inline bool Resolve(const wchar_t* name, std::filesystem::path& path, std::string& error)
 	{
 		const DWORD size = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);

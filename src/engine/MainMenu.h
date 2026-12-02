@@ -15,6 +15,7 @@ public:
 	enum class Action { None, OpenSaves, LoadSelected, DeleteSelected, OpenNewGame, StartNewGame, OpenSettings, ExitGame,
 		SaveSelected, CreateSave, CloseSaveList };
 
+	// Loads the menu font and title-screen texture; reports failure if either asset is unavailable.
 	bool Load()
 	{
 		if (!LoadMenuFont(font))
@@ -29,6 +30,7 @@ public:
 		return true;
 	}
 
+	// Restores the title screen and clears any open save or new-game dialogs.
 	void Reset()
 	{
 		CloseSaves();
@@ -39,6 +41,7 @@ public:
 		selected = 0;
 	}
 
+	// Opens the new-game name dialog and clears any previously entered name.
 	void OpenNewGame()
 	{
 		newGameName.clear();
@@ -46,6 +49,7 @@ public:
 		showNewGame = true;
 	}
 
+	// Returns the entered UTF-8 name with trailing spaces removed.
 	std::string NewGameName() const
 	{
 		const auto utf8 = newGameName.toUtf8();
@@ -54,6 +58,7 @@ public:
 		return name;
 	}
 
+	// Edits the active name field, enforcing its length and supported-character constraints.
 	void HandleText(char32_t character)
 	{
 		if (!showNewGame) return;
@@ -74,6 +79,7 @@ public:
 		}
 	}
 
+	// Opens the save list and optionally selects the active slot for overwrite.
 	void OpenSaves(std::vector<SaveGameSlot> slots, bool forSaving = false,
 		std::optional<SaveGameSlot::Id> active = std::nullopt)
 	{
@@ -88,7 +94,10 @@ public:
 		showSaves = true;
 	}
 
+	// Closes the save list and clears its transient selection state.
 	void CloseSaveList() { CloseSaves(); }
+
+	// Draws save-list content and any nested save-name dialog.
 	void DrawSaveList(sf::RenderTarget& target, sf::Vector2u resolution) const
 	{
 		DrawSaves(target, resolution);
@@ -100,6 +109,7 @@ public:
 		return showSaves && !saveSlots.empty() ? &saveSlots[selectedSlot] : nullptr;
 	}
 
+	// Removes the selected slot from the displayed list and keeps selection in range.
 	void RemoveSelectedSave()
 	{
 		if (!SelectedSave()) return;
@@ -107,6 +117,7 @@ public:
 		if (selectedSlot > 0 && selectedSlot == saveSlots.size()) --selectedSlot;
 	}
 
+	// Handles menu keyboard input and returns the action for the caller to execute.
 	Action HandleKey(sf::Keyboard::Key key, bool fromKeyboard = true)
 	{
 		ignoreNewSaveShortcutText = false;
@@ -130,6 +141,7 @@ public:
 		return Action::None;
 	}
 
+	// Handles a click in the active menu or dialog and returns any requested action.
 	Action HandleClick(sf::Vector2f position, sf::Vector2u resolution)
 	{
 		if (showNewGame)
@@ -151,6 +163,7 @@ public:
 		return Action::None;
 	}
 
+	// Draws the title screen and whichever menu or dialog is currently active.
 	void Draw(sf::RenderTarget& target, sf::Vector2u resolution) const
 	{
 		const sf::Vector2u textureSize = background.getSize();

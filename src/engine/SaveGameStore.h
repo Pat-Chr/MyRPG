@@ -32,6 +32,7 @@ struct SaveGameSlot
 	std::optional<double> playtimeSeconds;
 	bool playtimeComplete = false;
 
+	// Formats known playtime as HH:MM:SS or returns the localized unknown-time label.
 	std::string PlaytimeLabel() const
 	{
 		if (!playtimeSeconds) return "Spielzeit unbekannt";
@@ -40,9 +41,10 @@ struct SaveGameSlot
 			return (value < 10 ? "0" : "") + std::to_string(value);
 		};
 		return twoDigits(seconds / 3600) + ":" +
-			twoDigits((seconds / 60) % 60) + ":" + twoDigits(seconds % 60);
+			twoDigits			((seconds / 60) % 60) + ":" + twoDigits(seconds % 60);
 	}
 
+	// Returns the user-facing slot label, including its ID when it has a name.
 	std::string Label() const
 	{
 		if (!name.empty()) return name + " (#" + std::to_string(id) + ")";
@@ -53,6 +55,7 @@ struct SaveGameSlot
 class SaveGameStore
 {
 public:
+	// Lists slot IDs newest-first and keeps unreadable saves visible for deletion.
 	bool List(std::vector<SaveGameSlot>& slots, std::string& error) const
 	{
 		std::vector<SaveGameSlot::Id> ids;
@@ -74,6 +77,7 @@ public:
 		return true;
 	}
 
+	// Loads and validates a save slot, leaving the output unchanged on failure.
 	bool Load(SaveGameSlot::Id id, SaveGamePosition& position, std::string& error) const
 	{
 		std::filesystem::path path;
@@ -126,6 +130,7 @@ public:
 		return true;
 	}
 
+	// Creates a new slot with the next available ID and returns that ID on success.
 	bool Create(const SaveGamePosition& position, SaveGameSlot::Id& id, std::string& error) const
 	{
 		std::vector<SaveGameSlot::Id> ids;
@@ -142,11 +147,13 @@ public:
 		return true;
 	}
 
+	// Replaces the specified slot after validating and atomically writing its contents.
 	bool Save(SaveGameSlot::Id id, const SaveGamePosition& position, std::string& error) const
 	{
 		return Write(id, position, true, error);
 	}
 
+	// Deletes a save slot by ID, reporting filesystem errors through the error output.
 	bool Delete(SaveGameSlot::Id id, std::string& error) const
 	{
 		std::filesystem::path path;

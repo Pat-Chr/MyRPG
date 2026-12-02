@@ -14,6 +14,7 @@
 #include "Combat.h"
 #include "GameTypes.h"
 
+// Percent-encodes bytes outside the map format's safe object-name character set.
 inline std::string EncodeObjectName(const std::string& name)
 {
 	constexpr char hex[] = "0123456789ABCDEF";
@@ -26,6 +27,7 @@ inline std::string EncodeObjectName(const std::string& name)
 	return encoded;
 }
 
+// Decodes a percent-encoded object name, rejecting malformed escapes and control bytes.
 inline bool DecodeObjectName(const std::string& encoded, std::string& name)
 {
 	auto digit = [](char c) -> int {
@@ -53,6 +55,7 @@ inline bool DecodeObjectName(const std::string& encoded, std::string& name)
 	return true;
 }
 
+// Parses unique semicolon-separated cell coordinates within the supplied limits.
 inline bool TryParseWalkingCells(const std::string& value, std::vector<WalkingCell>& cells,
 	int minIndex = -1000000, int maxIndex = 1000000, std::size_t maxCells = 4096)
 {
@@ -82,7 +85,7 @@ inline bool TryParseWalkingCells(const std::string& value, std::vector<WalkingCe
 	return true;
 }
 
-// Parst ein Flag der Form "<key>=0" oder "<key>=1".
+// Parses a boolean option token in the exact form "<key>=0" or "<key>=1".
 inline bool TryParseFlag(const std::string& token, const std::string& key, int& outValue)
 {
 	const std::string prefix = key + "=";
@@ -101,6 +104,7 @@ inline bool TryParseFlag(const std::string& token, const std::string& key, int& 
 	return true;
 }
 
+// Parses a finite floating-point option value in the form "<key>=<number>".
 inline bool TryParseCoordinate(const std::string& token, const std::string& key, float& outValue)
 {
 	const std::string prefix = key + "=";

@@ -112,6 +112,7 @@ inline void BeginMapTransition(GameState& game,
     game.mapTransition.targetPlayerY = targetPlayerY;
 }
 
+// Starts a new camera shake, replacing any previous shake parameters.
 inline void StartCameraShake(CameraShakeState& shake, float intensity, float duration)
 {
     shake = CameraShakeState{};
@@ -119,6 +120,7 @@ inline void StartCameraShake(CameraShakeState& shake, float intensity, float dur
     shake.duration = duration;
 }
 
+// Advances the shake and applies a decaying oscillation until its duration expires.
 inline void UpdateCameraShake(CameraShakeState& shake, float deltaTime)
 {
     if (shake.intensity <= 0.0f || shake.duration <= 0.0f)
@@ -184,6 +186,7 @@ inline void UpdateMapTransition(GameState& game, float deltaTime)
     game.mapTransition.targetMapPath.clear();
 }
 
+// Pauses player input and stores the facing direction while a monologue is active.
 inline void BeginPlayerMonologue(GameState& game)
 {
     if (game.monologueOriginalDirection) return;
@@ -194,6 +197,7 @@ inline void BeginPlayerMonologue(GameState& game)
     game.input = InputState{};
 }
 
+// Restores the player's saved facing direction and clears monologue input state.
 inline void EndPlayerMonologue(GameState& game)
 {
     if (!game.monologueOriginalDirection) return;
@@ -352,6 +356,7 @@ inline void SetMovementState(InputState& input, bool up, bool down, bool left, b
     input.right = right;
 }
 
+// Tests overlap between the player's collision box and an object's collision bounds.
 inline bool IsCharacterOverlappingObject(float x, float y, const MapObject& object)
 {
     constexpr float characterHalfSize = Player::hitboxSize * 0.5f;
@@ -361,12 +366,14 @@ inline bool IsCharacterOverlappingObject(float x, float y, const MapObject& obje
         std::abs(Player::HitboxCenterY(y) - objectCenterY) < characterHalfSize + objectHalfSize;
 }
 
+// Checks whether a solid object currently blocks the player's collision box.
 inline bool IsObjectBlockingPlayer(const MapObject& object, float playerX, float playerY)
 {
     return object.solid && (object.type != MapObjectType::Npc || IsNpcAlive(object)) &&
         IsCharacterOverlappingObject(playerX, playerY, object);
 }
 
+// Checks whether the player's hitbox overlaps any invisible wall cell at a position.
 inline bool IsWallBlockingPosition(const MapData& map, float x, float y)
 {
     constexpr float half = Player::hitboxSize * 0.5f;
@@ -380,6 +387,7 @@ inline bool IsWallBlockingPosition(const MapData& map, float x, float y)
     return false;
 }
 
+// Sweeps the player's hitbox between two positions to detect crossed wall cells.
 inline bool IsWallBlockingMovement(const MapData& map, float fromX, float fromY, float toX, float toY)
 {
     constexpr float half = Player::hitboxSize * 0.5f;
@@ -404,8 +412,10 @@ inline bool IsSolidObjectBlockingPosition(const GameState& game, float playerX, 
     return false;
 }
 
+// Checks whether a candidate NPC position overlaps walls, solids, or the player.
 inline bool IsNpcPositionBlocked(const GameState& game, const MapObject& npc, float x, float y);
 
+// Resolves restored player-position overlaps by relocating blocking NPCs to distinct walking cells.
 inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::string& mapPath,
     float x, float y, std::string& error)
 {
@@ -499,6 +509,7 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
     return true;
 }
 
+// Loads a saved map and position into a temporary state before replacing the current game state.
 inline bool TryRestorePlayerPosition(GameState& game, const std::string& mapPath, float x, float y, std::string& error)
 {
     GameState restored{};
@@ -575,6 +586,7 @@ inline bool IsNpcPositionBlocked(const GameState& game, const MapObject& npc, fl
         std::abs(Player::HitboxCenterY(y) - Player::HitboxCenterY(game.player.y)) < Player::hitboxSize;
 }
 
+// Advances an eligible NPC along its walking area, choosing a reachable cell when idle.
 inline void UpdateNpcWalking(GameState& game, MapObject& npc, float deltaTime)
 {
     if (!IsNpcAlive(npc) || IsStationaryNpc(npc) || !npc.walkingAreaEnabled || npc.walkingCells.empty())
@@ -663,6 +675,7 @@ inline void UpdateNpcWalking(GameState& game, MapObject& npc, float deltaTime)
     }
 }
 
+// Starts an attack only when gameplay is active and a directional attack clip is available.
 inline void StartPlayerAttack(GameState& game)
 {
     if (IsMapTransitionActive(game) || game.player.attacking ||
@@ -680,6 +693,7 @@ inline void StartPlayerAttack(GameState& game)
     game.player.attackDamageApplied = false;
 }
 
+// Drains stamina while sprinting and applies recovery subject to exhaustion stop requirements.
 inline void UpdatePlayerStamina(Player& player, float deltaTime, bool sprinting)
 {
     if (sprinting)

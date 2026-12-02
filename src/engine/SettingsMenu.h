@@ -17,6 +17,7 @@ class SettingsMenu
 public:
 	enum class Action { None, SettingsChanged, MainMenu, Close };
 
+	// Copies persisted values into the menu state and applies window-level options immediately.
 	void ApplySettings(const GameSettings& settings, sf::RenderWindow& window)
 	{
 		verticalSync = settings.verticalSync;
@@ -35,6 +36,7 @@ public:
 		window.setFramerateLimit(verticalSync ? 0u : settings.fpsLimit);
 	}
 
+	// Returns a snapshot of the current menu settings for persistence or application.
 	GameSettings GetSettings() const
 	{
 		GameSettings settings;
@@ -51,6 +53,7 @@ public:
 		return settings;
 	}
 
+	// Opens the settings screen and remembers which parent screen should be restored.
 	bool Open(bool fromMainMenu = false, bool fromPauseMenu = false)
 	{
 		if (!fontLoaded)
@@ -68,10 +71,19 @@ public:
 		return true;
 	}
 
+	// Closes the screen and cancels any in-progress controller binding.
 	void Close() { open = false; binding = false; controllerMenu = false; selected = 0; }
+
+	// Returns whether the settings screen is active.
 	bool IsOpen() const { return open; }
+
+	// Returns whether the menu is waiting for controller input.
 	bool IsBinding() const { return binding; }
+
+	// Cancels controller binding without changing the existing assignment.
 	void CancelBinding() { binding = false; }
+
+	// Returns to general settings and restores the controller-menu entry selection.
 	bool BackFromControllerMenu()
 	{
 		if (!controllerMenu) return false;
@@ -80,6 +92,7 @@ public:
 		return true;
 	}
 
+	// Assigns a controller button to the selected action, replacing duplicate assignments.
 	Action BindButton(unsigned int button)
 	{
 		if (!binding || button >= sf::Joystick::ButtonCount) return Action::None;
@@ -92,6 +105,7 @@ public:
 		return Action::SettingsChanged;
 	}
 
+	// Binds a direction axis only after it has returned to neutral and crossed the threshold.
 	Action BindAxis(sf::Joystick::Axis axis, float position)
 	{
 		if (!binding || selected < 2 || selected >= 2 + static_cast<int>(controllerDirectionCount)) return Action::None;
@@ -108,6 +122,7 @@ public:
 		return Action::SettingsChanged;
 	}
 
+	// Handles navigation, setting changes, controller binding, and menu-back actions.
 	Action HandleKey(sf::Keyboard::Key key, sf::RenderWindow& window)
 	{
 		if (binding)
@@ -194,6 +209,7 @@ public:
 		return Action::None;
 	}
 
+	// Routes a click to the active settings row using the same action logic as the keyboard.
 	Action HandleClick(sf::Vector2f position, sf::Vector2u resolution, sf::RenderWindow& window)
 	{
 		if (binding) return Action::None;
@@ -210,6 +226,7 @@ public:
 		return Action::None;
 	}
 
+	// Draws general or controller settings, including the active binding prompt.
 	void Draw(sf::RenderTarget& target, sf::Vector2u resolution) const
 	{
 		const float width = static_cast<float>(resolution.x);

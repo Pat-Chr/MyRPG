@@ -7,6 +7,7 @@
 class SoundEffects
 {
 public:
+	// Loads the UI click sound and prepares its playback instance.
 	bool Load()
 	{
 		if (!clickBuffer.loadFromFile("Assets/Sounds/UI/click.wav")) return false;
@@ -15,6 +16,7 @@ public:
 		return true;
 	}
 
+	// Plays the click sound when it has been loaded.
 	void PlayClick()
 	{
 		if (click) click->play();

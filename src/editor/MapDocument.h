@@ -26,11 +26,13 @@ public:
 	std::filesystem::path path;
 	bool dirty = false;
 
+	// Checks current and original objects so removed IDs remain reserved until the document is saved.
 	bool HasUsedId(const std::string& id) const
 	{
 		return Find(map.objects, id) != map.objects.end() || Find(originalObjects, id) != originalObjects.end();
 	}
 
+	// Finds the topmost object at a point, preferring living NPCs over other objects.
 	std::optional<std::size_t> FindObjectAt(float x, float y) const
 	{
 		std::optional<std::size_t> npc;
@@ -51,17 +53,20 @@ public:
 		return std::nullopt;
 	}
 
+	// Removes an object by index and marks the document as modified.
 	void RemoveObject(std::size_t index)
 	{
 		map.objects.erase(map.objects.begin() + index);
 		dirty = true;
 	}
 
+	// Checks current and original trigger IDs, reserving deleted IDs until save.
 	bool HasUsedTriggerId(const std::string& id) const
 	{
 		return FindTrigger(map.triggers, id) != map.triggers.end() || FindTrigger(originalTriggers, id) != originalTriggers.end();
 	}
 
+	// Renames a trigger after validating its selection, allowed characters, and uniqueness.
 	bool RenameTrigger(std::size_t index, const std::string& name, std::string& error)
 	{
 		if (index >= map.triggers.size()) { error = "Bitte zuerst eine Triggerzone auswaehlen."; return false; }
@@ -85,6 +90,7 @@ public:
 		return true;
 	}
 
+	// Returns the topmost trigger zone containing the supplied map coordinate.
 	std::optional<std::size_t> FindTriggerAt(float x, float y) const
 	{
 		for (std::size_t i = map.triggers.size(); i > 0; --i)
@@ -96,6 +102,7 @@ public:
 		return std::nullopt;
 	}
 
+	// Detects external file changes before the editor overwrites the opened document.
 	bool IsCurrent(std::string& error) const
 	{
 		std::string contents;
@@ -108,6 +115,7 @@ public:
 		return true;
 	}
 
+	// Loads a map and preserves its original lines for minimally invasive later saves.
 	bool Load(const std::filesystem::path& file, std::string& error)
 	{
 		std::string contents;
@@ -201,6 +209,7 @@ public:
 		return true;
 	}
 
+	// Replaces the document with a new unsaved map and clears all source-file snapshots.
 	void New(const std::filesystem::path& file, const std::string& id)
 	{
 		map = MapData{};
@@ -218,8 +227,8 @@ public:
 		dirty = true;
 	}
 
-	// Saves only changed map lines and creates an immutable backup on the first overwrite.
-	// Before saving, checks whether the file changed externally since it was opened.	// Before saving, checks whether the file changed externally since it was opened.
+	// Saves changed map lines, preserving unrelated source text and creating a one-time backup.
+	// Refuses to overwrite a file that has changed externally since it was opened.
 	bool Save(std::string& error)
 	{
 		if (path.empty() || map.id.empty() || map.defaultGroundPath.empty())

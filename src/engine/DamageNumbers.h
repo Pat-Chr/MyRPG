@@ -13,6 +13,7 @@ struct DamageNumber
 	float elapsed = 0.0f;
 };
 
+// Advances each floating damage number and removes entries after their display duration.
 inline void UpdateDamageNumbers(std::vector<DamageNumber>& numbers, float deltaTime)
 {
 	for (DamageNumber& number : numbers) number.elapsed += deltaTime;

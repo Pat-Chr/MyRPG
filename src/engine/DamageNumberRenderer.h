@@ -22,6 +22,7 @@ struct DamageNumberRenderResources
 	bool ready = false;
 	std::vector<sf::Vertex> vertices;
 
+	// Builds the digit atlas and shader resources once; leaves ready false if setup fails.
 	DamageNumberRenderResources()
 	{
 		if (!sf::Shader::isAvailable())
@@ -66,17 +67,20 @@ struct DamageNumberRenderResources
 	}
 };
 
+// Returns the shared renderer resources, initializing them on first use.
 inline DamageNumberRenderResources& GetDamageNumberRenderResources()
 {
 	static DamageNumberRenderResources resources;
 	return resources;
 }
 
+// Initializes the shared digit atlas before damage numbers need to be drawn.
 inline void PreloadDamageNumberRenderer()
 {
 	GetDamageNumberRenderResources();
 }
 
+// Draws visible damage numbers in camera-relative screen space with timed alpha fading.
 inline void RenderDamageNumbers(sf::RenderTarget& target, const std::vector<DamageNumber>& numbers,
 	float cameraX, float cameraY, float viewportWidth, float viewportHeight)
 {

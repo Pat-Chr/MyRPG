@@ -65,6 +65,7 @@ inline const std::vector<WeatherEffectDefinition>& GetWeatherEffectDefinitions()
 	return definitions;
 }
 
+// Finds a discovered weather shader by ID, returning null when it is unavailable.
 inline const WeatherEffectDefinition* FindWeatherEffectDefinition(const std::string& id)
 {
 	const auto& definitions = GetWeatherEffectDefinitions();
@@ -75,6 +76,7 @@ inline const WeatherEffectDefinition* FindWeatherEffectDefinition(const std::str
 	return definition == definitions.end() ? nullptr : &*definition;
 }
 
+// Validates a weather ID, accepting "none" as the disabled state.
 inline bool TryParseWeather(const std::string& value, std::string& outWeather)
 {
 	if (value == "none")
@@ -108,6 +110,7 @@ inline void SetWeather(WeatherState& weather, const std::string& effectId)
 	}
 }
 
+// Advances the active weather animation clock while leaving disabled weather unchanged.
 inline void UpdateWeather(WeatherState& weather, float deltaTime)
 {
 	if (weather.effectId != "none")

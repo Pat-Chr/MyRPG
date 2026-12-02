@@ -31,6 +31,7 @@
 class MapEditor
 {
 public:
+	// Runs the editor alongside the paused game window and applies editor actions to the game state.
 	void Run(sf::RenderWindow& gameWindow, GameState& game, const std::function<bool()>& confirmGameClose)
 	{
 		sf::Font font;
@@ -274,11 +275,13 @@ private:
 	sf::Vector2f lastSheetMouse{};
 	sf::IntRect brushRect{}, sheetAnchor{}, sheetSelection{};
 
+	// Resets the sheet view to default scale and scroll position.
 	void ResetSheetView()
 	{
 		sheetScale = 64.0f / static_cast<float>(sheetCell);
 		sheetScrollX = sheetScrollY = 0.0f;
 	}
+	// Clamps the sheet scroll position to stay within valid bounds for the given texture size.
 	void ClampSheetScroll(sf::Vector2u size)
 	{
 		if (!sheetWindow) return;
@@ -286,12 +289,14 @@ private:
 		sheetScrollX = std::clamp(sheetScrollX, 64.0f - static_cast<float>(view.x), (std::max)(0.0f, size.x * sheetScale - 64.0f));
 		sheetScrollY = std::clamp(sheetScrollY, 64.0f + SheetContentY - static_cast<float>(view.y), (std::max)(0.0f, size.y * sheetScale - 64.0f));
 	}
+	// Clamps the sheet cell size to a valid range and resets the brush tile.
 	void SetSheetCell(int value)
 	{
 		sheetCell = std::clamp(value, 1, 512);
 		brushTile = false;
 		ResetSheetView();
 	}
+	// Toggles the sheet window visibility; closes if open, opens if no sprite is selected.
 	void ToggleSheet()
 	{
 		if (sheetWindow)
@@ -306,7 +311,7 @@ private:
 		sheetWindow->setKeyRepeatEnabled(false);
 		ResetSheetView();
 	}
-	// Returns the tile rectangle under the mouse pointer (window pixels), if available.
+	// Returns the tile rectangle under the mouse pointer in window coordinates, or std::nullopt if outside the sheet area.
 	std::optional<sf::IntRect> SheetTileAt(sf::Vector2f p)
 	{
 		if (p.x < 0.0f || p.y < SheetContentY) return std::nullopt;
@@ -319,11 +324,14 @@ private:
 		const int cx = tx / sheetCell * sheetCell, cy = ty / sheetCell * sheetCell;
 		return sf::IntRect({ cx, cy }, { (std::min)(sheetCell, static_cast<int>(size.x) - cx), (std::min)(sheetCell, static_cast<int>(size.y) - cy) });
 	}
+	// Calculates the number of tiles in a rectangular selection.
 	long long BrushTileCount(const sf::IntRect& rect) const
 	{
 		return static_cast<long long>((rect.size.x - 1) / sheetCell + 1) * ((rect.size.y - 1) / sheetCell + 1);
 	}
+	// Returns true if the current brush selection contains multiple tiles.
 	bool IsMultiTileBrush() const { return brushTile && BrushTileCount(brushRect) > 1; }
+	// Updates the sheet selection rectangle based on the current mouse position.
 	void UpdateSheetSelection(sf::Vector2f position)
 	{
 		if (const auto tile = SheetTileAt(position))
@@ -335,15 +343,18 @@ private:
 			sheetSelection = sf::IntRect({ left, top }, { right - left, bottom - top });
 		}
 	}
+
+	// Invokes the callback for each selected tile with its texture rectangle and placement offset.
 	template<typename F>
 	void ForEachBrushTile(F&& action) const
 	{
 		for (int y = 0; y < brushRect.size.y; y += sheetCell)
 			for (int x = 0; x < brushRect.size.x; x += sheetCell)
 				action(sf::IntRect({ brushRect.position.x + x, brushRect.position.y + y },
-					{ (std::min)(sheetCell, brushRect.size.x - x), (std::min)(sheetCell, brushRect.size.y - y) }),
-					sf::Vector2f{ 64.0f * (x / sheetCell), 64.0f * (y / sheetCell) });
+						{ (std::min)(sheetCell, brushRect.size.x - x), (std::min)(sheetCell, brushRect.size.y - y) }),
+						sf::Vector2f{ 64.0f * (x / sheetCell), 64.0f * (y / sheetCell) });
 	}
+	// Handles a click on the spritesheet window: sets cell size, selects a tile, or starts dragging.
 	void HandleSheetClick(sf::Vector2f p)
 	{
 		if (p.y < SheetContentY)
@@ -374,7 +385,7 @@ private:
 			sheetDragging = true;
 		}
 	}
-	// releasePixel is in sheet-window coordinates; outside the sheet window, it is placed on the map.
+	// Handles a mouse release on the spritesheet window: places a tile or cancels the drag.
 	void HandleSheetRelease(const sf::RenderWindow& window, sf::Vector2i releasePixel)
 	{
 		if (!sheetDragging) return;
@@ -405,6 +416,7 @@ private:
 		placementDragActive = false;
 		hasLastPlacementPosition = false;
 	}
+	// Polls and handles events for the spritesheet window.
 	void PollSheetEvents(const sf::RenderWindow& mainWindow)
 	{
 		while (sheetWindow && sheetWindow->isOpen())
@@ -465,6 +477,7 @@ private:
 		sheetScrollX += panX * 500.0f * delta / length;
 		sheetScrollY += panY * 500.0f * delta / length;
 	}
+	// Draws the spritesheet window with the selected texture, grid lines, and brush selection.
 	void DrawSheetWindow(const sf::Font& font)
 	{
 		if (!sheetWindow) return;
@@ -531,28 +544,34 @@ private:
 	{
 		return mode == Mode::Trigger && selectedTrigger < document.map.triggers.size();
 	}
+
+	// Reports whether the object panel has a valid object or placement mode to display.
 	bool ObjectPanelVisible() const
 	{
 		return mode == Mode::Place || (mode == Mode::Select && selectedObject < document.map.objects.size());
 	}
+	// Returns the screen rectangle for the map properties panel.
 	static sf::FloatRect PropertiesBounds(float height)
 	{
 		return { { 960.0f, 70.0f + PanelOffset }, { 320.0f, height } };
 	}
+	// Checks if the given position is over the trigger panel.
 	bool IsOverTriggerPanel(sf::Vector2f position) const
 	{
 		return TriggerPanelVisible() && PropertiesBounds(590.0f).contains(position);
 	}
+	// Returns the height of the object panel based on the selected object type.
 	float ObjectPanelHeight() const
 	{
 		return mode == Mode::Select && selectedObject < document.map.objects.size() &&
 			document.map.objects[selectedObject].type == MapObjectType::Npc ? 490.0f : 200.0f;
 	}
+	// Checks if the given position is over the object panel.
 	bool IsOverObjectPanel(sf::Vector2f position) const
 	{
 		return ObjectPanelVisible() && PropertiesBounds(ObjectPanelHeight()).contains(position);
 	}
-
+	// Determines which edges of a trigger zone the mouse cursor is hovering over.
 	int TriggerEdgesAt(const TriggerZone& trigger, sf::Vector2f pos) const
 	{
 		const float tolerance = 6.0f / zoom;
@@ -571,6 +590,8 @@ private:
 		}
 		return edges;
 	}
+
+	// Resizes the selected trigger from its captured edges while keeping dimensions positive.
 	void ResizeTrigger(sf::Vector2f pos)
 	{
 		auto& trigger = document.map.triggers[selectedTrigger];
@@ -614,6 +635,7 @@ private:
 		std::string error;
 		if (!browser.Refresh(root, error)) Error(error);
 	}
+	// Opens a dropdown menu with map, effect, or weather options for the selected trigger.
 	void OpenTriggerDropdown(TriggerDropdown type)
 	{
 		if (!TriggerPanelVisible()) { Error("Bitte zuerst eine Triggerzone auswaehlen."); return; }
@@ -664,6 +686,7 @@ private:
 		trigger.glow = !trigger.glow;
 		document.dirty = true;
 	}
+	// Loads the target map for a trigger event by resolving the event name to a map path.
 	void BeginTargetPick()
 	{
 		const auto& trigger = document.map.triggers[selectedTrigger];
@@ -692,6 +715,7 @@ private:
 		sheetWindow.reset();
 		sheetDragging = sheetPanning = false;
 	}
+	// Cancels the target map selection and restores the original camera position.
 	void EndTargetPick()
 	{
 		pickingTarget = false;
@@ -700,6 +724,7 @@ private:
 		zoom = sourceZoom;
 		targetMap = MapData{};
 	}
+	// Confirms and applies the new trigger name to the document.
 	void ConfirmTriggerName()
 	{
 		std::string error;
@@ -707,11 +732,13 @@ private:
 		renameTriggerOpen = false;
 		if (document.map.triggers[selectedTrigger].eventName == DialogueTriggerEvent) EditTriggerDialogue(true);
 	}
+	// Opens or edits the dialogue file for a trigger's monologue event.
 	void EditTriggerDialogue(bool askBeforeEditing)
 	{
 		const auto& trigger = document.map.triggers[selectedTrigger];
 		EditDialogueFile(trigger.id, "monologue", { "Hier beginnt mein Abenteuer.", "Was mich wohl erwartet?" }, askBeforeEditing);
 	}
+	// Opens or edits the dialogue file for an NPC's greeting message.
 	void EditNpcDialogue()
 	{
 		if (selectedObject >= document.map.objects.size() || document.map.objects[selectedObject].type != MapObjectType::Npc)
@@ -727,6 +754,7 @@ private:
 		}
 		EditDialogueFile(npc.npcName, "greeting", { "Hallo, Reisender!", "Was kann ich fuer dich tun?" }, false);
 	}
+	// Creates or edits a dialogue file for a named entity (NPC or trigger).
 	void EditDialogueFile(const std::string& name, const std::string& section,
 		const std::vector<std::string>& defaultParagraphs, bool askBeforeEditing)
 	{
@@ -780,6 +808,7 @@ private:
 	}
 	void ConfirmNpcName()
 	{
+		// Confirms and applies new NPC name if a valid NPC is selected
 		if (selectedObject >= document.map.objects.size() || document.map.objects[selectedObject].type != MapObjectType::Npc)
 		{
 			Error("Bitte zuerst einen NPC auswaehlen.");
@@ -793,6 +822,7 @@ private:
 	}
 	void HandleTriggerPanelClick(int x, int y)
 	{
+		// Handles clicks on the trigger panel area, ignoring clicks outside the trigger name input button
 		if (x < 970 || x >= 1270) return;
 		if (x >= 1165 && y >= 75 && y < 100)
 		{
@@ -829,6 +859,7 @@ private:
 	}
 	bool ChoosePath(bool create, std::filesystem::path& result)
 	{
+		// Opens a file dialog to select or create a map file in the Assets/Maps directory
 		const std::filesystem::path maps = root / L"Assets" / L"Maps";
 		wchar_t file[32768]{};
 		const std::wstring initial = maps.wstring();
@@ -871,6 +902,7 @@ private:
 	}
 	void Open(bool create)
 	{
+		// Opens or creates a new map, discarding unsaved changes if necessary
 		if (!ConfirmDiscard()) return;
 		std::filesystem::path path;
 		if (!ChoosePath(create, path)) return;
@@ -894,6 +926,7 @@ private:
 	}
 	bool Save()
 	{
+		// Saves the current map and resets selection state
 		std::string error;
 		if (!document.Save(error)) { Error(error); return false; }
 		selectedObject = static_cast<std::size_t>(-1);
@@ -905,6 +938,7 @@ private:
 	}
 	void Apply(GameState& game)
 	{
+		// Applies the edited map to the game state, with validation and optional save
 		if (document.dirty)
 		{
 			if (MessageBoxW(owner, L"Die Karte muss vor der Uebernahme gespeichert werden. Jetzt speichern?", L"Map-Editor", MB_YESNO | MB_ICONQUESTION) != IDYES || !Save()) return;
@@ -932,6 +966,7 @@ private:
 	}
 	static sf::FloatRect EditorViewport(sf::Vector2u windowSize)
 	{
+		// Calculates the editor viewport rectangle maintaining aspect ratio
 		if (windowSize.x == 0u || windowSize.y == 0u) return { { 0.0f, 0.0f }, { 1.0f, 1.0f } };
 		const float windowRatio = static_cast<float>(windowSize.x) / static_cast<float>(windowSize.y);
 		constexpr float editorRatio = EditorWidth / EditorHeight;
@@ -949,12 +984,14 @@ private:
 	}
 	sf::View EditorView(const sf::RenderWindow& window) const
 	{
+		// Creates an SFML view for the editor area with proper viewport mapping
 		sf::View view(sf::FloatRect({ 0.0f, 0.0f }, { EditorWidth, EditorHeight }));
 		view.setViewport(EditorViewport(window.getSize()));
 		return view;
 	}
 	sf::View MapView(const sf::RenderWindow& window) const
 	{
+		// Creates an SFML view for the map area with zoom and camera offset
 		const sf::FloatRect editorViewport = EditorViewport(window.getSize());
 		sf::View view(sf::FloatRect({ 0.0f, 0.0f }, { MapWidth / zoom, MapHeight / zoom }));
 		view.setViewport({
@@ -967,18 +1004,22 @@ private:
 	}
 	sf::Vector2f EditorPosition(const sf::RenderWindow& window, sf::Vector2i pixel) const
 	{
+		// Converts screen pixel coordinates to editor world coordinates
 		return window.mapPixelToCoords(pixel, EditorView(window));
 	}
 	static bool IsMapArea(sf::Vector2f position)
 	{
+		// Checks if a position is within the map drawing area
 		return sf::FloatRect({ BrowserWidth, MapTop }, { MapWidth, MapHeight }).contains(position);
 	}
 	static bool IsBrowserArea(sf::Vector2f position)
 	{
+		// Checks if a position is within the asset browser area
 		return sf::FloatRect({ 0.0f, MapTop }, { BrowserWidth, MapHeight }).contains(position);
 	}
 	bool PlaceSelectedSprite(sf::Vector2f position)
 	{
+		// Places the selected asset or brush at a map position, snapping ground and scenery to the grid.
 		if (document.path.empty() || browser.selected.empty()) return false;
 		if (newType == MapObjectType::Scenery || newType == MapObjectType::Ground)
 		{
@@ -1011,6 +1052,7 @@ private:
 	}
 	void PlaceDraggedSprites(sf::Vector2f position)
 	{
+		// Repeats a single-tile brush along the drag path; multi-tile brushes are placed as one stamp.
 		if (IsMultiTileBrush()) return;
 		if (!hasLastPlacementPosition)
 		{
@@ -1030,12 +1072,14 @@ private:
 	}
 	sf::Vector2f WorldPosition(const sf::RenderWindow& window, sf::Vector2i pixel) const
 	{
+		// Converts screen pixel coordinates to world coordinates accounting for camera offset
 		const sf::Vector2f pos = window.mapPixelToCoords(pixel, MapView(window));
 		const int width = static_cast<int>(MapWidth / zoom), height = static_cast<int>(MapHeight / zoom);
 		return { pos.x + camera.x - width * 0.5f, pos.y + camera.y - height * 0.5f };
 	}
 	void SetMode(Mode next)
 	{
+		// Sets the current editor mode and cleans up previous mode state
 		editingWalkingArea = false;
 		if (mode == next) return;
 		if (next == Mode::Spawn) modeBeforeSpawn = mode;
@@ -1051,11 +1095,13 @@ private:
 	}
 	void ToggleMode(Mode next)
 	{
+		// Toggles between the current mode and the next mode
 		const Mode editingMode = mode == Mode::Spawn ? modeBeforeSpawn : mode;
 		SetMode(editingMode == next ? Mode::Place : next);
 	}
 	void HandleKey(sf::Keyboard::Key key, sf::RenderWindow& window)
 	{
+		// Handles keyboard input for editor controls, dialogues, and mode toggling
 		if (renameTriggerOpen || renameNpcOpen)
 		{
 			if (key == sf::Keyboard::Key::Escape) { renameTriggerOpen = false; renameNpcOpen = false; }
@@ -1133,6 +1179,7 @@ private:
 	}
 	void CycleObjectType()
 	{
+		// Cycles through object types (Scenery → Ground → Wall → Npc → Scenery)
 		MapObject* object = mode == Mode::Select && selectedObject < document.map.objects.size() ? &document.map.objects[selectedObject] : nullptr;
 		MapObjectType& type = object ? object->type : newType;
 		if (object && type == MapObjectType::Npc && (object->walkingAreaEnabled || !object->walkingCells.empty()))
@@ -1155,6 +1202,7 @@ private:
 	}
 	void HandleRibbonClick(sf::Vector2f position, GameState& game)
 	{
+		// Handles ribbon button clicks for file operations, mode switching, and asset management
 		const RibbonButton* button = RibbonButtonAt(position);
 		if (!button || !RibbonButtonEnabled(*button)) return;
 		editingWalkingArea = false;
@@ -1174,6 +1222,7 @@ private:
 	}
 	void HandlePress(const sf::Event::MouseButtonPressed& event, sf::RenderWindow& window, GameState& game)
 	{
+		// Handles mouse button press events for map interaction, object selection, and panel controls
 		if (event.button == sf::Mouse::Button::Left)
 		{
 			placementDragActive = false;
@@ -1379,10 +1428,12 @@ private:
 	}
 	static const char* TypeName(MapObjectType type)
 	{
+		// Returns the English name string for a map object type
 		return type == MapObjectType::Ground ? "ground" : type == MapObjectType::Wall ? "wall" : type == MapObjectType::Npc ? "npc" : "scenery";
 	}
 	std::string ObjectTypeHelp() const
 	{
+		// Returns a help text describing the current object type and its properties
 		const MapObject* object = mode == Mode::Select && selectedObject < document.map.objects.size() ? &document.map.objects[selectedObject] : nullptr;
 		const MapObjectType type = object ? object->type : newType;
 		const std::string prefix = std::string(TypeName(type)) + " - ";
@@ -1397,6 +1448,7 @@ private:
 	}
 	void HandleMapPropertiesClick(sf::Vector2f position)
 	{
+		// Handles clicks on the map properties panel to set default ground or weather
 		if (position.x < 420.0f || position.x >= 860.0f || position.y < 140.0f || position.y >= 660.0f || position.y < 188.0f)
 		{
 			mapPropertiesOpen = false;
@@ -1439,6 +1491,7 @@ private:
 	}
 	void DrawMapPropertiesPanel(sf::RenderWindow& window, const sf::Font& font) const
 	{
+		// Draws the map properties panel showing default ground, weather settings, and related controls
 		if (!mapPropertiesOpen) return;
 		auto rectangle = [&](float x, float y, float width, float height, sf::Color color)
 		{
@@ -1479,6 +1532,7 @@ private:
 	}
 	static void Label(sf::RenderTarget& target, const sf::Font& font, const std::string& text, float x, float y, unsigned int size = 14, sf::Color color = sf::Color::White)
 	{
+		// Draws a text label at the specified position with the given font size and color
 		sf::Text label(font, text, size);
 		label.setPosition({ x, y });
 		label.setFillColor(color);
@@ -1486,6 +1540,7 @@ private:
 	}
 	static void FillRect(sf::RenderTarget& target, sf::FloatRect bounds, sf::Color color)
 	{
+		// Draws a filled rectangle at the specified position with the given color
 		sf::RectangleShape rect(bounds.size);
 		rect.setPosition(bounds.position);
 		rect.setFillColor(color);
@@ -1606,6 +1661,7 @@ private:
 	}
 	static std::string WrapTooltip(const std::string& value)
 	{
+		// Wraps tooltip text at specified column widths for multi-line display
 		std::string wrapped;
 		std::size_t column = 0;
 		for (const char character : value)
@@ -1623,6 +1679,7 @@ private:
 	}
 	void DrawTooltip(sf::RenderWindow& window, const sf::Font& font, sf::Vector2f position, const std::string& message) const
 	{
+		// Draws a tooltip at the specified position with wrapped text
 		const std::string wrapped = WrapTooltip(message);
 		sf::Text text(font, wrapped, 12);
 		const sf::Vector2f textSize = text.getLocalBounds().size;
@@ -1639,6 +1696,7 @@ private:
 	}
 	void DrawRibbon(sf::RenderWindow& window, const sf::Font& font) const
 	{
+		// Draws the ribbon bar at the top of the editor with file, map, and tool buttons
 		const sf::Color ink(29, 47, 70), muted(76, 96, 119), divider(195, 207, 220), accent(35, 94, 157);
 		FillRect(window, { { 0, 0 }, { EditorWidth, MapTop } }, sf::Color(240, 244, 249));
 		FillRect(window, { { 0, 63 }, { EditorWidth, MapTop - 63 } }, sf::Color(225, 235, 247));
@@ -1688,6 +1746,7 @@ private:
 	}
 	void DrawObjectPanel(sf::RenderWindow& window, const sf::Font& font) const
 	{
+		// Draws the object properties panel showing selected object details and editable fields
 		if (!ObjectPanelVisible()) return;
 		const MapObject* object = mode == Mode::Select ? &document.map.objects[selectedObject] : nullptr;
 		const bool solid = object ? object->solid : newSolid;
@@ -1736,6 +1795,7 @@ private:
 	}
 	void DrawTriggerPanel(sf::RenderWindow& window, const sf::Font& font) const
 	{
+		// Draws the trigger panel showing trigger zone details, event settings, and glow toggle
 		if (!TriggerPanelVisible()) return;
 		const auto& trigger = document.map.triggers[selectedTrigger];
 		auto rectangle = [&](float x, float y, float width, float height, sf::Color color)
@@ -1812,6 +1872,7 @@ private:
 	}
 	void DrawRenameTriggerDialogue(sf::RenderWindow& window, const sf::Font& font) const
 	{
+		// Draws the rename dialogue window for triggers or NPC names
 		if (!renameTriggerOpen && !renameNpcOpen) return;
 		auto rectangle = [&](float x, float y, float width, float height, sf::Color color)
 		{
@@ -1842,6 +1903,7 @@ private:
 	}
 	void DrawPlacementPreview(sf::RenderWindow& window, float left, float top)
 	{
+		// Draws a semi-transparent preview of the sprite that will be placed when clicking on the map
 		if (browser.selected.empty() || mode != Mode::Place || (sheetDragging && sheetSelecting)) return;
 		const sf::Vector2i pixel = sf::Mouse::getPosition(window);
 		const sf::Vector2f mouse = EditorPosition(window, pixel);
@@ -1891,6 +1953,7 @@ private:
 	}
 	void Draw(sf::RenderWindow& window, const sf::Font& font)
 	{
+		// Renders the complete editor window including map, UI panels, ribbons, and tooltips
 		window.clear(sf::Color(22, 34, 26));
 		window.setView(MapView(window));
 		Viewport viewport{ static_cast<int>(MapWidth / zoom), static_cast<int>(MapHeight / zoom) };

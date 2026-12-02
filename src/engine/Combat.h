@@ -7,11 +7,13 @@
 #include "AnimationLoader.h"
 #include "GameTypes.h"
 
+// Returns whether an NPC can still participate in gameplay, including NPCs with infinite health.
 inline bool IsNpcAlive(const MapObject& npc)
 {
 	return npc.infiniteHealth || npc.health > 0;
 }
 
+// Checks whether an NPC uses a dedicated static-frame animation instead of directional clips.
 inline bool IsStationaryNpc(const MapObject& npc)
 {
 	if (npc.type != MapObjectType::Npc || npc.hasTile) return false;
@@ -19,6 +21,7 @@ inline bool IsStationaryNpc(const MapObject& npc)
 	return animations && (*animations)[NpcStaticClip].has_value();
 }
 
+// Applies gameplay defaults associated with known NPC assets.
 inline void ApplyNpcAssetDefaults(MapObject& npc)
 {
 	if (npc.type == MapObjectType::Npc && std::filesystem::path(npc.spritePath).stem() == "TrainingDummy1")
@@ -29,6 +32,7 @@ inline void ApplyNpcAssetDefaults(MapObject& npc)
 	}
 }
 
+// Tests whether a living enemy NPC overlaps the player's forward-facing melee area.
 inline bool IsNpcInPlayerAttackRange(const Player& player, const MapObject& npc)
 {
 	if (npc.type != MapObjectType::Npc || !npc.enemy || !IsNpcAlive(npc)) return false;
@@ -50,6 +54,7 @@ inline bool IsNpcInPlayerAttackRange(const Player& player, const MapObject& npc)
 		std::abs(side) - targetHalfSize < halfWidth;
 }
 
+// Applies damage to a living enemy and records its hit reaction and floating damage number.
 inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 {
 	if (damage < 0)
@@ -70,6 +75,7 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 	return true;
 }
 
+// Scales base attack damage by current stamina, returning zero at or below ten percent.
 inline int CalculatePlayerAttackDamage(const Player& player)
 {
 	if (player.attackDamage <= 0) return player.attackDamage;
@@ -83,6 +89,7 @@ inline int CalculatePlayerAttackDamage(const Player& player)
 		static_cast<int>(player.attackDamage * damageMultiplier));
 }
 
+// Applies the current attack's damage once to every enemy inside the melee area.
 inline void ApplyPlayerAttackDamage(GameState& game)
 {
 	if (game.player.attackDamageApplied) return;

@@ -50,6 +50,7 @@ inline sf::Shader* GetWeatherShader(const std::string& effectId)
 	return shader == shaders.end() ? nullptr : shader->second.get();
 }
 
+// Attempts to load every discovered weather shader before the render loop.
 inline void PreloadWeatherShaders()
 {
 	for (const WeatherEffectDefinition& definition : GetWeatherEffectDefinitions())
@@ -73,6 +74,7 @@ inline void RenderHeat(sf::RenderTarget& target, const sf::RenderTexture& scene,
 	target.draw(sprite, shader);
 }
 
+// Draws the active weather shader across the viewport, anchoring rain and snow to world coordinates.
 inline void RenderWeather(sf::RenderTarget& target, const WeatherState& weather, float width, float height,
 	sf::Vector2f worldOrigin)
 {

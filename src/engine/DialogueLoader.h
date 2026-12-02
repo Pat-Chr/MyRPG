@@ -10,6 +10,7 @@
 #include <nlohmann/json.hpp>
 #include <SFML/System/String.hpp>
 
+// Validates a dialogue name and resolves it to its JSON file under Assets/Dialogues.
 inline bool ResolveDialoguePath(const std::string& name, std::filesystem::path& path, std::string& error)
 {
 	error.clear();
@@ -29,6 +30,7 @@ inline bool ResolveDialoguePath(const std::string& name, std::filesystem::path& 
 	return true;
 }
 
+// Loads a non-empty string array from the requested JSON section, optionally allowing a missing file.
 inline bool LoadDialogueParagraphs(const std::string& name, const std::string& section, bool allowMissing,
 	std::vector<std::string>& paragraphs, std::string& error)
 {
@@ -77,12 +79,14 @@ inline bool LoadDialogueParagraphs(const std::string& name, const std::string& s
 	return true;
 }
 
+// Loads an NPC greeting, using placeholder text when the name or dialogue file is absent.
 inline bool LoadNpcGreeting(const std::string& name, std::vector<std::string>& paragraphs, std::string& error)
 {
 	if (name.empty()) { paragraphs = { "..." }; error.clear(); return true; }
 	return LoadDialogueParagraphs(name, "greeting", true, paragraphs, error);
 }
 
+// Loads the required monologue section for a dialogue trigger.
 inline bool LoadTriggerMonologue(const std::string& name, std::vector<std::string>& paragraphs, std::string& error)
 {
 	return LoadDialogueParagraphs(name, "monologue", false, paragraphs, error);

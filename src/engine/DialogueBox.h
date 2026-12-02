@@ -12,6 +12,7 @@
 class DialogueBox
 {
 public:
+	// Opens a sequence of UTF-8 paragraphs, loading the menu font on first use.
 	bool Open(const std::vector<std::string>& paragraphs, const std::string& speaker)
 	{
 		if (paragraphs.empty()) return false;
@@ -28,6 +29,7 @@ public:
 		return true;
 	}
 
+	// Opens the built-in yes/no overnight choice for a named speaker.
 	bool OpenSaveChoice(const std::string& speaker)
 	{
 		if (!Open({ "M\xc3\xb6" "chtest du \xc3\xbc" "bernachten? (Spiel speichern/laden)" }, speaker)) return false;
@@ -36,9 +38,13 @@ public:
 		return true;
 	}
 
+	// Returns whether any dialogue is currently visible.
 	bool IsOpen() const { return open; }
+
+	// Returns whether the active dialogue expects a yes/no response.
 	bool IsChoice() const { return open && choice; }
 
+	// Handles choice navigation; returns a value only when the choice is dismissed.
 	std::optional<bool> HandleChoiceKey(sf::Keyboard::Key key)
 	{
 		if (!IsChoice()) return std::nullopt;
@@ -50,6 +56,7 @@ public:
 		return std::nullopt;
 	}
 
+	// Resolves a click on either choice button, returning nullopt for clicks elsewhere.
 	std::optional<bool> HandleChoiceClick(sf::Vector2f position, sf::Vector2u resolution)
 	{
 		if (!IsChoice()) return std::nullopt;
@@ -64,11 +71,13 @@ public:
 		return std::nullopt;
 	}
 
+	// Advances to the next paragraph and closes the dialogue after the final one.
 	void Advance()
 	{
 		if (open && ++currentMessage >= messages.size()) open = false;
 	}
 
+	// Closes on Escape or advances the current dialogue on a confirm key.
 	void HandleKey(sf::Keyboard::Key key)
 	{
 		if (key == sf::Keyboard::Key::Escape) open = false;
@@ -76,6 +85,7 @@ public:
 			key == sf::Keyboard::Key::Space) Advance();
 	}
 
+	// Draws the current paragraph, wrapping and shrinking text to fit the dialogue panel.
 	void Draw(sf::RenderTarget& target, sf::Vector2u resolution) const
 	{
 		const float width = static_cast<float>(resolution.x);
@@ -184,6 +194,7 @@ public:
 	}
 
 private:
+	// Returns the screen bounds for one of the two choice buttons.
 	static sf::FloatRect ChoiceBounds(sf::Vector2u resolution, int index)
 	{
 		return { { 84.0f + 110.0f * index, static_cast<float>(resolution.y) - 78.0f }, { 100.0f, 30.0f } };

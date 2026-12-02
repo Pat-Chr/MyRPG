@@ -19,6 +19,7 @@ public:
 	std::string selected;
 	int offset = 0;
 
+	// Rebuilds the sprite tree from disk, retaining valid selection and expansion state.
 	bool Refresh(const std::filesystem::path& root, std::string& error)
 	{
 		std::vector<Entry> entries;
@@ -72,16 +73,22 @@ public:
 		Rebuild();
 		return true;
 	}
+
+	// Toggles a folder's expansion and rebuilds the visible tree entries.
 	void Toggle(const std::string& path)
 	{
 		if (expanded.contains(path)) expanded.erase(path); else expanded.insert(path);
 		Rebuild();
 	}
+
+	// Reports whether the given folder is currently expanded.
 	bool IsExpanded(const std::string& path) const { return expanded.contains(path); }
 private:
 	std::vector<Entry> all;
 	std::set<std::string> expanded;
 	bool initialized = false;
+
+	// Recreates visible entries from the full scan while hiding descendants of collapsed folders.
 	void Rebuild()
 	{
 		visible.clear();

@@ -21,11 +21,13 @@ struct MagicEffects
 	std::vector<MagicEffect> active;
 };
 
+// Adds a timed effect instance at the supplied world position.
 inline void StartMagicEffect(MagicEffects& effects, MagicEffectType type, float x, float y)
 {
 	effects.active.push_back({ type, x, y });
 }
 
+// Advances active effect timers and removes instances that have expired.
 inline void UpdateMagicEffects(MagicEffects& effects, float deltaTime)
 {
 	for (MagicEffect& effect : effects.active)
@@ -39,6 +41,7 @@ inline void UpdateMagicEffects(MagicEffects& effects, float deltaTime)
 	});
 }
 
+// Removes all active effect instances, such as when a map is replaced.
 inline void ClearMagicEffects(MagicEffects& effects)
 {
 	effects.active.clear();

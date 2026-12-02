@@ -150,6 +150,7 @@ inline const std::vector<MagicEffectDefinition>& GetMagicEffectDefinitions()
 	return definitions;
 }
 
+// Looks up a registered effect by ID without modifying the cached registry.
 inline const MagicEffectDefinition* FindMagicEffectDefinition(const std::string& id)
 {
 	const auto& definitions = GetMagicEffectDefinitions();
@@ -195,6 +196,7 @@ inline sf::Shader* GetMagicShader(const std::string& id)
 	return shader == shaders.end() ? nullptr : shader->second.get();
 }
 
+// Loads all registered effect shaders ahead of rendering when a render context is active.
 inline void PreloadMagicShaders()
 {
 	for (const MagicEffectDefinition& definition : GetMagicEffectDefinitions())
