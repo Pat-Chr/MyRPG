@@ -77,6 +77,7 @@ public:
 				{
 					if (ConfirmEditorClose()) window.close();
 				}
+				else if (event->is<sf::Event::FocusLost>()) { wallDragActive = false; lastWallPosition.reset(); }
 				else if (const auto* key = event->getIf<sf::Event::KeyPressed>()) HandleKey(key->code, window);
 				else if (const auto* text = event->getIf<sf::Event::TextEntered>())
 				{
@@ -96,7 +97,7 @@ public:
 				else if (const auto* button = event->getIf<sf::Event::MouseButtonPressed>()) HandlePress(*button, window, game);
 				else if (const auto* button = event->getIf<sf::Event::MouseButtonReleased>())
 				{
-					if (button->button == sf::Mouse::Button::Left) { draggingObject = false; draggingTrigger = false; creatingTrigger = false; resizeEdges = 0; placementDragActive = false; hasLastPlacementPosition = false; }
+					if (button->button == sf::Mouse::Button::Left) { draggingObject = false; draggingTrigger = false; creatingTrigger = false; resizeEdges = 0; placementDragActive = false; hasLastPlacementPosition = false; wallDragActive = false; lastWallPosition.reset(); }
 					if (button->button == sf::Mouse::Button::Middle) panning = false;
 				}
 				else if (const auto* move = event->getIf<sf::Event::MouseMoved>())
@@ -134,6 +135,11 @@ public:
 						else { trigger.x = pos.x - triggerOffset.x; trigger.y = pos.y - triggerOffset.y; }
 						document.dirty = true;
 					}
+					else if (wallDragActive && mode == Mode::Walls)
+					{
+						if (IsMapArea(position)) PaintWallTo(WorldPosition(window, move->position));
+						else lastWallPosition.reset();
+					}
 					else if (placementDragActive && sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) &&
 						mode == Mode::Place && IsMapArea(position) && !IsOverObjectPanel(position))
 					{
@@ -143,6 +149,7 @@ public:
 				else if (const auto* wheel = event->getIf<sf::Event::MouseWheelScrolled>())
 				{
 					const sf::Vector2f position = EditorPosition(window, wheel->position);
+					lastWallPosition.reset();
 					if (renameTriggerOpen || renameNpcOpen) continue;
 					if (pickingTarget)
 					{
@@ -187,6 +194,7 @@ public:
 					const float distance = 500.0f * panDelta / (zoom * panLength);
 					camera.x += panX * distance;
 					camera.y += panY * distance;
+					lastWallPosition.reset();
 				}
 			}
 			if (window.isOpen()) Draw(window, font);
@@ -208,6 +216,8 @@ private:
 	float zoom = 1.0f;
 	sf::Vector2f lastMouse{}, lastPlacementPosition{};
 	bool placementDragActive = false, hasLastPlacementPosition = false;
+	bool wallDragActive = false, wallDragAdds = false;
+	std::optional<sf::Vector2f> lastWallPosition;
 	bool mapPropertiesOpen = false;
 	int mapWeatherOffset = 0;
 	bool renameTriggerOpen = false, renameNpcOpen = false;
@@ -258,7 +268,7 @@ private:
 		{ 519,  70, "Platzieren", "Sprite links waehlen; auf der Karte klicken oder ziehen, um Objekte zu platzieren.", RibbonAction::SelectMode, Mode::Place },
 		{ 594,  98, "Auswahl (Tab)", "Objekt anklicken oder ziehen. Rechts: Kollision einstellen. Entf: Objekt loeschen.", RibbonAction::SelectMode, Mode::Select },
 		{ 697,  75, "Trigger (T)", "Auf freier Stelle klicken/ziehen: Zone anlegen. Innen ziehen: bewegen. Rand ziehen: Groesse. Rechts: Ereignis beim Betreten festlegen.", RibbonAction::SelectMode, Mode::Trigger },
-		{ 777,  76, "Wand (B)", "Viertelfeld anklicken: unsichtbare Wand hinzufuegen oder entfernen. Blockiert Spieler und NPCs.", RibbonAction::SelectMode, Mode::Walls },
+		{ 777,  76, "Wand (B)", "Viertelfeld anklicken oder ziehen: Wand hinzufuegen oder entfernen. Das erste Feld bestimmt den Pinselmodus.", RibbonAction::SelectMode, Mode::Walls },
 		{ 858,  75, "Start (P)", "Auf die Karte klicken: Startposition fuer 'Im Spiel uebernehmen' setzen. Esc: zurueck zum bisherigen Modus.", RibbonAction::SelectMode, Mode::Spawn },
 		{ 951,  83, "Objekttyp", "Aendert den Typ des ausgewaehlten Objekts oder die Vorgabe fuer neue Objekte.", RibbonAction::ObjectType },
 		{ 1039, 124, "Sheet-Ansicht (G)", "Oeffnet das Sprite-Raster; Umschalt + Ziehen waehlt mehrere Tiles.", RibbonAction::Sheet },
@@ -1077,10 +1087,68 @@ private:
 		const int width = static_cast<int>(MapWidth / zoom), height = static_cast<int>(MapHeight / zoom);
 		return { pos.x + camera.x - width * 0.5f, pos.y + camera.y - height * 0.5f };
 	}
+	static std::optional<WalkingCell> WallCellAt(sf::Vector2f position)
+	{
+		const float x = std::floor(position.x / WallCellSize), y = std::floor(position.y / WallCellSize);
+		if (!std::isfinite(x) || !std::isfinite(y) || x < WallCellMinIndex || x > WallCellMaxIndex ||
+			y < WallCellMinIndex || y > WallCellMaxIndex) return std::nullopt;
+		return WalkingCell{ static_cast<int>(x), static_cast<int>(y) };
+	}
+	void PaintWallTo(sf::Vector2f position)
+	{
+		const auto end = WallCellAt(position);
+		if (!end)
+		{
+			wallDragActive = false;
+			lastWallPosition.reset();
+			Error("Diese Rasterposition liegt ausserhalb des unterstuetzten Bereichs.");
+			return;
+		}
+		const sf::Vector2f start = lastWallPosition.value_or(position);
+		WalkingCell cell = *WallCellAt(start);
+		const double dx = static_cast<double>(position.x) - start.x, dy = static_cast<double>(position.y) - start.y;
+		const int stepX = (dx > 0.0) - (dx < 0.0), stepY = (dy > 0.0) - (dy < 0.0);
+		auto crossing = [](double origin, double delta, int index, int step)
+		{
+			if (step == 0) return 2.0;
+			const double boundary = static_cast<double>(index + (step > 0 ? 1 : 0)) * WallCellSize;
+			return (boundary - origin) / delta;
+		};
+		auto& cells = document.map.wallCells;
+		while (true)
+		{
+			const auto found = std::find(cells.begin(), cells.end(), cell);
+			if (wallDragAdds && found == cells.end())
+			{
+				if (cells.size() >= MaxWallCells)
+				{
+					wallDragActive = false;
+					lastWallPosition.reset();
+					Error("Eine Karte darf hoechstens 16384 Wand-Viertelfelder enthalten.");
+					return;
+				}
+				cells.push_back(cell);
+				document.dirty = true;
+			}
+			else if (!wallDragAdds && found != cells.end())
+			{
+				cells.erase(found);
+				document.dirty = true;
+			}
+			if (cell == *end) break;
+			const double nextX = cell.x == end->x ? 2.0 : crossing(start.x, dx, cell.x, stepX);
+			const double nextY = cell.y == end->y ? 2.0 : crossing(start.y, dy, cell.y, stepY);
+			if (nextX <= nextY) cell.x += stepX;
+			if (nextY <= nextX) cell.y += stepY;
+		}
+		lastWallPosition = position;
+	}
 	void SetMode(Mode next)
 	{
 		// Sets the current editor mode and cleans up previous mode state
 		editingWalkingArea = false;
+		wallDragActive = false;
+		lastWallPosition.reset();
 		if (mode == next) return;
 		if (next == Mode::Spawn) modeBeforeSpawn = mode;
 		else
@@ -1227,6 +1295,8 @@ private:
 		{
 			placementDragActive = false;
 			hasLastPlacementPosition = false;
+			wallDragActive = false;
+			lastWallPosition.reset();
 		}
 		const sf::Vector2f position = EditorPosition(window, event.position);
 		const int x = static_cast<int>(position.x), y = static_cast<int>(position.y);
@@ -1323,7 +1393,7 @@ private:
 			return;
 		}
 		if (event.button == sf::Mouse::Button::Middle && IsMapArea(position))
-		{ panning = true; lastMouse = position; return; }
+		{ panning = true; lastMouse = position; lastWallPosition.reset(); return; }
 		if (event.button != sf::Mouse::Button::Left) return;
 		if (position.y < MapTop)
 		{
@@ -1355,23 +1425,29 @@ private:
 		}
 		if (!IsMapArea(position) || document.path.empty()) return;
 		const sf::Vector2f pos = WorldPosition(window, event.position);
-		if (mode == Mode::Walls || (editingWalkingArea && mode == Mode::Select && selectedObject < document.map.objects.size() &&
-			document.map.objects[selectedObject].type == MapObjectType::Npc))
+		if (mode == Mode::Walls)
 		{
-			const bool walls = mode == Mode::Walls;
-			const float cellSize = walls ? WallCellSize : 64.0f;
-			const float minIndex = walls ? static_cast<float>(WallCellMinIndex) : -1000000.0f;
-			const float maxIndex = walls ? static_cast<float>(WallCellMaxIndex) : 1000000.0f;
-			const float cellX = std::floor(pos.x / cellSize), cellY = std::floor(pos.y / cellSize);
-			if (!std::isfinite(cellX) || !std::isfinite(cellY) || cellX < minIndex || cellX > maxIndex || cellY < minIndex || cellY > maxIndex ||
-				(!walls && (std::abs(pos.x) >= 64000000.0f || std::abs(pos.y) >= 64000000.0f)))
+			const auto cell = WallCellAt(pos);
+			if (!cell) { Error("Diese Rasterposition liegt ausserhalb des unterstuetzten Bereichs."); return; }
+			const auto& cells = document.map.wallCells;
+			wallDragAdds = std::find(cells.begin(), cells.end(), *cell) == cells.end();
+			wallDragActive = true;
+			PaintWallTo(pos);
+			return;
+		}
+		if (editingWalkingArea && mode == Mode::Select && selectedObject < document.map.objects.size() &&
+			document.map.objects[selectedObject].type == MapObjectType::Npc)
+		{
+			const float cellX = std::floor(pos.x / 64.0f), cellY = std::floor(pos.y / 64.0f);
+			if (!std::isfinite(cellX) || !std::isfinite(cellY) || cellX < -1000000.0f || cellX > 1000000.0f || cellY < -1000000.0f || cellY > 1000000.0f ||
+				std::abs(pos.x) >= 64000000.0f || std::abs(pos.y) >= 64000000.0f)
 			{ Error("Diese Rasterposition liegt ausserhalb des unterstuetzten Bereichs."); return; }
 			const WalkingCell cell{ static_cast<int>(cellX), static_cast<int>(cellY) };
-			auto& cells = walls ? document.map.wallCells : document.map.objects[selectedObject].walkingCells;
+			auto& cells = document.map.objects[selectedObject].walkingCells;
 			const auto found = std::find(cells.begin(), cells.end(), cell);
 			if (found != cells.end()) cells.erase(found);
-			else if (cells.size() < (walls ? MaxWallCells : 4096)) cells.push_back(cell);
-			else { Error(walls ? "Eine Karte darf hoechstens 16384 Wand-Viertelfelder enthalten." : "Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
+			else if (cells.size() < 4096) cells.push_back(cell);
+			else { Error("Eine Walking Area darf hoechstens 4096 Felder enthalten."); return; }
 			document.dirty = true;
 			return;
 		}
@@ -1654,7 +1730,7 @@ private:
 			if (mode == Mode::Trigger)
 				return "Trigger: auf freier Flaeche klicken und ziehen zum Erstellen. Innen ziehen bewegt, am Rand ziehen aendert die Groesse.";
 			if (mode == Mode::Walls)
-				return "Klickt ein Viertelfeld an, um dort eine unsichtbare, Spieler und NPCs blockierende Wand hinzuzufuegen oder zu entfernen.";
+				return "Klicken oder ziehen: Wandfelder hinzufuegen oder entfernen. Das erste Feld bestimmt den Pinselmodus.";
 			return "Klickt auf die Karte, um den Startpunkt fuer 'Im Spiel uebernehmen' festzulegen. Esc kehrt zum vorherigen Modus zurueck.";
 		}
 		return {};
