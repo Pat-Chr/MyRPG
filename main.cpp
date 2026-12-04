@@ -106,11 +106,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     window.setKeyRepeatEnabled(false);
 
     SoundEffects soundEffects;
-    if (!soundEffects.Load())
+    std::string failedSoundAsset;
+    if (!soundEffects.Load(failedSoundAsset))
     {
-        std::fprintf(stderr, "Failed to load Assets/Sounds/UI/click.wav.\n");
-        MessageBoxW(window.getNativeHandle(), L"Der Klickton Assets/Sounds/UI/click.wav konnte nicht geladen werden.",
-                    L"MyRPG - Audio", MB_OK | MB_ICONERROR);
+        std::fprintf(stderr, "Failed to load sound effect %s.\n", failedSoundAsset.c_str());
+        const std::wstring message = L"Der Soundeffekt " +
+            sf::String::fromUtf8(failedSoundAsset.begin(), failedSoundAsset.end()).toWideString() +
+            L" konnte nicht geladen werden.";
+        MessageBoxW(window.getNativeHandle(), message.c_str(), L"MyRPG - Audio", MB_OK | MB_ICONERROR);
         return 1;
     }
 
@@ -503,6 +506,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             if (event->is<sf::Event::FocusLost>() || event->is<sf::Event::JoystickDisconnected>()) controllerInput.Reset();
             if (event->is<sf::Event::Closed>())
             {
+                soundEffects.UpdateFootsteps(false, false);
                 if (confirmGameClose())
                 {
                     window.close();
@@ -609,6 +613,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 {
                     SetMovementState(game.input, false, false, false, false);
                     game.player.moving = false;
+                    soundEffects.UpdateFootsteps(false, false);
                     MapEditor editor;
                     editor.Run(window, game, confirmGameClose);
                     frameClock.restart();
@@ -624,7 +629,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 {
                     const bool wasAttacking = game.player.attacking;
                     StartPlayerAttack(game);
-                    if (!wasAttacking && game.player.attacking) soundEffects.PlayClick();
+                    if (!wasAttacking && game.player.attacking) soundEffects.PlayAttack();
                 }
                 else if (key->code == sf::Keyboard::Key::E)
                 {
@@ -646,6 +651,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                             const std::wstring message = L"Dialogue fuer „" +
                                 sf::String::fromUtf8(npc->npcName.begin(), npc->npcName.end()).toWideString() +
                                 L"“: " + sf::String::fromUtf8(error.begin(), error.end()).toWideString();
+                            soundEffects.UpdateFootsteps(false, false);
                             MessageBoxW(window.getNativeHandle(), message.c_str(), L"MyRPG - Dialogue", MB_OK | MB_ICONERROR);
                             frameClock.restart();
                             playtimeClock.restart();
@@ -663,6 +669,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         }
                         else
                         {
+                            soundEffects.UpdateFootsteps(false, false);
                             MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer den Dialogue konnte nicht geladen werden.",
                                         L"MyRPG", MB_OK | MB_ICONERROR);
                             frameClock.restart();
@@ -746,8 +753,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             nightFadeTime += (std::min)(deltaTime, 0.05f);
             if (nightFadeTime >= nightFadeDuration) nightFadeActive = false;
         }
-        if (!inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() &&
-            !dialogueClosedThisFrame && !nightFadeActive)
+        const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
+            !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
+        if (gameplaySimulationActive)
         {
             UpdateGame(game, deltaTime);
             if (!game.pendingMonologue.empty())
@@ -761,6 +769,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     const std::wstring message = L"Dialogue fuer Trigger " +
                         sf::String::fromUtf8(name.begin(), name.end()).toWideString() + L": " +
                         sf::String::fromUtf8(error.begin(), error.end()).toWideString();
+                    soundEffects.UpdateFootsteps(false, false);
                     MessageBoxW(window.getNativeHandle(), message.c_str(), L"MyRPG - Dialogue", MB_OK | MB_ICONERROR);
                     frameClock.restart();
                     playtimeClock.restart();
@@ -771,6 +780,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 }
                 else
                 {
+                    soundEffects.UpdateFootsteps(false, false);
                     MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer den Dialogue konnte nicht geladen werden.",
                                 L"MyRPG", MB_OK | MB_ICONERROR);
                     frameClock.restart();
@@ -778,6 +788,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 }
             }
         }
+        soundEffects.UpdateFootsteps(gameplaySimulationActive && game.player.moving,
+                                     game.input.sprint && !game.player.sprintExhausted);
 
         const Viewport viewport{
             static_cast<int>(baseResolution.x),
