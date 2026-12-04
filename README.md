@@ -12,9 +12,7 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 
 ## 📸 Screenshots
 
-![MyRPG Screenshot vom 27.11.2026, 18:54](Assets/screenshots/Screenshot%202026-11-27%20185436.png)
-
-![MyRPG Screenshot der neu gestalteten Testmap vom 01.12.2026](Assets/screenshots/Screenshot%202026-12-01%20164002.png)
+![MyRPG Screenshot der überarbeiteten Town1-Karte vom 04.12.2026](Assets/screenshots/Town1-2026-12-04.png)
 
 ![MyRPG Screenshot vom 27.11.2026, 18:57](Assets/screenshots/Screenshot%202026-11-27%20185744.png)
 
@@ -135,7 +133,7 @@ MyRPG/
 ├── Assets/
 │   ├── Animations/Characters/     # Spieler- und NPC-Animationen im .anim-Format
 │   ├── Dialogues/                   # UTF-8-JSON-Dialogues für benannte NPCs
-│   ├── Maps/                      # 0001_TestMap.map und 0001_Forest.map
+│   ├── Maps/                      # Town1.map (Startkarte), 0001_TestMap.map und 0001_Forest.map
 │   ├── Shaders/Effects/           # GLSL-Shader der Magieeffekte
 │   ├── Shaders/Weather/           # GLSL-Shader für Regen, Nebel und Hitze
 │   ├── UI/                        # Titelbildschirm

@@ -670,8 +670,8 @@ OBJECT rock_044 scenery -896 -640 Assets/Sprites/Environment/Forest/forest_rock.
 OBJECT bush_074 scenery -768 -640 Assets/Sprites/Environment/Forest/forest_bush.png solid=1
 OBJECT bush_075 scenery -832 -640 Assets/Sprites/Environment/Forest/forest_bush.png solid=1
 
-TRIGGER Zurck_Geheimpfad -220 -1248 180 38 Load_0001_TestMap spawn_x=-298 spawn_y=-118.000031
+TRIGGER Zurck_Geheimpfad -220 -1248 180 38 Load_Town1 spawn_x=1760.61523 spawn_y=211.12207
 TRIGGER forest_clearing -540 -360 260 220 Trigger_ForestClearing
 TRIGGER forest_ruins 500 300 280 220 Trigger_ForestRuins
 TRIGGER forest_pond -940 -780 300 300 Trigger_ForestPond
-TRIGGER forest_to_test -343.611084 1074.86121 180 120 Load_0001_TestMap spawn_x=1.61108398 spawn_y=-125.888885
+TRIGGER forest_to_test -343.611084 1074.86121 180 120 Load_Town1 spawn_x=956.318359 spawn_y=1290.06494

@@ -746,7 +746,7 @@ private:
 	void EditTriggerDialogue(bool askBeforeEditing)
 	{
 		const auto& trigger = document.map.triggers[selectedTrigger];
-		EditDialogueFile(trigger.id, "monologue", { "Hier beginnt mein Abenteuer.", "Was mich wohl erwartet?" }, askBeforeEditing);
+		EditDialogueFile(trigger.id, "monologue", { "Standardtext, wenn man keinen festlegt.", "Hier ist sowieso noch alles recht unfertig." }, askBeforeEditing);
 	}
 	// Opens or edits the dialogue file for an NPC's greeting message.
 	void EditNpcDialogue()

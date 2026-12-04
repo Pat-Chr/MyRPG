@@ -316,12 +316,11 @@ inline void InitializeFallbackMap(GameState& game)
     });
 }
 
-// Initializes the game state with the first available map.
-// Tries to load the test map; if that fails, uses the fallback map.
+// Initializes the game state with the start map, or the fallback map if loading fails.
 inline void InitializeGameState(GameState& game)
 {
-    game.player.x = 0.0f;
-    game.player.y = 0.0f;
+    game.player.x = 1152.0f;
+    game.player.y = 576.0f;
     game.player.direction = PlayerDirection::Down;
     game.player.moving = false;
     game.player.attacking = false;
@@ -333,10 +332,12 @@ inline void InitializeGameState(GameState& game)
     game.damageNumbers.clear();
     game.cameraShake = CameraShakeState{};
 
-    constexpr const char* startMapPath = "Assets/Maps/0001_TestMap.map";
+    constexpr const char* startMapPath = "Assets/Maps/Town1.map";
     if (!TryLoadMapFromFile(startMapPath, game.activeMap))
     {
         InitializeFallbackMap(game);
+        game.player.x = 0.0f;
+        game.player.y = 0.0f;
         game.activeMapPath.clear();
     }
     else
