@@ -186,7 +186,7 @@ public:
 				line.triggerId = line.originalTriggerId = id;
 				++triggers;
 			}
-			lines.push_back(std::move(line));
+			lines.push_back(line);
 		}
 		if (!contents.empty() && contents.back() != '\n' && !lines.empty()) lines.back().ending.clear();
 		if (objects != loaded.objects.size() || triggers != loaded.triggers.size())

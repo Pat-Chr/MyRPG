@@ -871,14 +871,14 @@ private:
 	{
 		// Opens a file dialog to select or create a map file in the Assets/Maps directory
 		const std::filesystem::path maps = root / L"Assets" / L"Maps";
-		wchar_t file[32768]{};
+		std::vector<wchar_t> file(32768, L'\0');
 		const std::wstring initial = maps.wstring();
 		OPENFILENAMEW dialogue{};
 		dialogue.lStructSize = sizeof(dialogue);
 		dialogue.hwndOwner = owner;
 		dialogue.lpstrFilter = L"Map-Dateien (*.map)\0*.map\0\0";
-		dialogue.lpstrFile = file;
-		dialogue.nMaxFile = static_cast<DWORD>(std::size(file));
+		dialogue.lpstrFile = file.data();
+		dialogue.nMaxFile = static_cast<DWORD>(file.size());
 		dialogue.lpstrInitialDir = initial.c_str();
 		dialogue.lpstrDefExt = L"map";
 		dialogue.Flags = OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST | (create ? 0 : OFN_FILEMUSTEXIST);
@@ -888,7 +888,7 @@ private:
 			if (code != 0) Error("Dateidialogue fehlgeschlagen: " + std::to_string(code));
 			return false;
 		}
-		result = file;
+		result = file.data();
 		std::error_code ec;
 		const bool isInMaps = std::filesystem::equivalent(result.parent_path(), maps, ec);
 		if (ec) { Error("Kartenpfad konnte nicht geprueft werden: " + ec.message()); return false; }
