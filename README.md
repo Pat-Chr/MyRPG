@@ -1,6 +1,6 @@
 # MyRPG – eigene kleine RPG-Engine
 
-MyRPG ist ein Windows-Projekt, in dem ich meine eigene kleine RPG-Engine mit C++20 und SFML 3 entwickle. Der aktuelle Stand ist ein spielbarer Prototyp mit Bewegung, Karten, Animationen, Kollisionen, NPCs, Dialogues und einfachen Effekten.
+MyRPG ist ein Windows-Projekt, in dem ich meine eigene kleine RPG-Engine mit C++20 und SFML 3 entwickle. Der aktuelle Stand ist ein spielbarer Prototyp mit Bewegung, Karten, Animationen, Kollisionen, NPCs, Dialogues, Nahkampf, Sprint und Effekten.
 
 > Ich schreibe meine eigene kleine RPG-Engine. Sie soll später auch ohne Programmierkenntnisse das Erstellen eines eigenen kleinen Adventures ermöglichen. Durch das Erstellen eigener Assets, Skripte und Maps soll man einfach seine eigene Welt erschaffen können.
 >
@@ -23,9 +23,13 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 - **Hauptmenü** mit Titelbild, `Spiel laden`, `Neues Spiel`, `Einstellungen` und `Spiel beenden`; Bedienung mit Hoch/Runter und Enter/Leertaste oder per Maus.
 - **Spielstände:** Unter `Neues Spiel` einen Spielnamen eingeben und mit `Spiel starten` oder Enter bestätigen. Erst dann wird ein eigener Stand mit der Startposition angelegt. Unter `Spiel laden` lässt sich der benannte Stand auswählen, laden oder nach Bestätigung löschen. Bei einem NPC mit aktivierter `Savepoint`-Option (z. B. Karl Nickel) nach der Begrüßung die Übernachtung mit `Ja` bestätigen. Pfeiltasten und Enter/Leertaste/E oder Mausklick wählen die Antwort; Esc bricht ab. In der anschließenden Spielstandliste überschreibt Enter/Leertaste nach einer Warnung den ausgewählten Stand, `N` öffnet die Namenseingabe für einen neuen Stand, `L` lädt nach einer Warnung ohne vorheriges Speichern und `Entf` löscht nach Bestätigung. Auch Maus und `Esc`/`Zurück` sind nutzbar. Neue Stände erhalten den eingegebenen Namen, überschriebene den Namen des laufenden Spiels; beide übernehmen dessen Spielzeit, Karte und Position. Die Spielstandlisten zeigen die Spielzeit als Stunden:Minuten:Sekunden; sie zählt nur während der unpausierten Spielzeit. Bei älteren Ständen ist die bisherige Dauer unbekannt; nach dem Laden wird nur die seitdem erfasste Dauer angezeigt. Nach erfolgreichem Speichern wird es kurz dunkel und wieder hell. Beim Schließen oder bei Rückkehr zum Hauptmenü warnt das Spiel vor ungespeichertem Fortschritt und speichert nicht. Neue Stände liegen unter `%LOCALAPPDATA%\MyRPG\Saves`; die bisherige `savegame.json` erscheint als `Bisheriger Spielstand`.
 - **Spielschleife** mit Delta-Time-basierter Bewegung und standardmäßig unbegrenzter Bildrate
-- **Sound**: Der eigenständige, stilisierte 16-Bit-RPG-Sound orientiert sich an der SNES-Ära: Angriffe kombinieren synthetische Klangschichten, Schritte wechseln zwischen zwei Varianten. Menü- und Dialogue-Eingaben, NPC-Interaktionen und der Magie-Testeffekt haben eigene Klicktöne. Alle Sounds werden mit den Assets in den Build kopiert.
-- **Steuerung** mit WASD oder Pfeiltasten; diagonale Bewegung wird normalisiert
-- **Pausenmenü** mit `Esc` öffnen und schließen; es bietet `Spiel laden`, `Einstellungen` und `Zum Hauptmenü`. Einstellungen öffnen ein separates Untermenü und führen zurück zum Pausenmenü. `Zum Hauptmenü` fragt vor dem Verwerfen ungespeicherten Fortschritts. **Einstellungen** lassen sich auch direkt im Hauptmenü öffnen. Hoch/Runter wählt VSync, das FPS-Limit (60, 120, 200 oder unbegrenzt) oder die FPS-Anzeige; Links/Rechts, Enter, Leertaste oder ein Linksklick ändern den Wert. Ein Klick schaltet das FPS-Limit zum nächsten Wert weiter. Bei VSync an ist das Limit ausgegraut und nicht auswählbar; der Wert bleibt für VSync aus erhalten. Die FPS-Anzeige ist auch im Release verfügbar. Änderungen werden in `%LOCALAPPDATA%\MyRPG\settings.json` gespeichert und beim Start geladen.
+- **Sound:** Eigenständige, stilisierte 16-Bit-RPG-Sounds orientieren sich an der SNES-Ära, ohne Originalsamples zu übernehmen. Menü- und Dialogue-Eingaben, NPC-Interaktionen und der Magie-Testeffekt teilen einen Klickton; ein eigener Angriffseffekt ertönt nur beim Start eines neuen Schlags und variiert leicht in der Tonhöhe. Die leise Schrittaufnahme wird beim Laufen durchgehend wiederholt und beim Sprinten schneller abgespielt; im Stillstand, in Menüs und Dialogues stoppt sie. Die Assets liegen unter `Assets/Sounds/` (UI, Combat, Movement) und werden mit dem Build kopiert.
+- **Steuerung** mit WASD oder Pfeiltasten; diagonale Bewegung wird normalisiert. Die linke oder rechte Umschalttaste sprintet bei gleichzeitiger Bewegung. `Leertaste` löst außerhalb von Menüs und Dialogues einen Schlag aus, `E` spricht NPCs an, `M` startet einen Magieeffekt und `Esc` öffnet das Pausenmenü.
+- **Controller-Support:** SFMLs herstellerunabhängige Joystick-Schnittstelle verwendet standardmäßig das erste verbundene Gerät. Über `Einstellungen → Controller-Einstellungen` lässt sich die Steuerung standardmäßig ausschalten, aktivieren, ein erkanntes Gerät auswählen und die Belegung anpassen. Die Geräteauswahl wird anhand von Hersteller-ID, Produkt-ID, Gerätename und Reihenfolge gespeichert und beim erneuten Verbinden wieder gefunden; fehlt das gewählte Gerät, zeigt das Menü dies an. X/Y und falls vorhanden das Steuerkreuz bewegen die Figur und navigieren Menüs mit 50 % Totzone. Die vier Richtungen, Sprint, Schlag, Interaktion/Bestätigen, Magie, Pause und die Spielstandaktionen Löschen, Neu und Laden lassen sich einzeln per Taste oder Stick-/Steuerkreuzachse belegen; eine neu vergebene Taste bzw. Achsrichtung entfernt eine vorherige Zuweisung derselben Richtung, Esc bricht ab. Die Belegung funktioniert auch bei ausgeschaltetem Controller; Spielernamen benötigen weiterhin Tastatureingabe.
+- **Sprint und Ausdauer:** Die Ausdauer beträgt 100 Punkte und sinkt beim tatsächlichen Sprinten um 27 Punkte pro Sekunde; ohne Sprinten regeneriert sie um 36 Punkte pro Sekunde. Wird sie beim Sprinten vollständig verbraucht, bleibt sie beim Weitergehen auf null, bis der Spieler stehenbleibt; bei leerer Ausdauer ist Sprinten bis zum Loslassen der Umschalttaste gesperrt. Jeder gestartete Schlag verbraucht die gesamte Ausdauer; während der Schlaganimation regeneriert sie nicht. Der Angriffsschaden skaliert mit der verbleibenden Ausdauer (bei ≤ 10 % kein Schaden).
+- **Schlag / Nahkampf:** Leertaste löst eine einmalige Schlaganimation in Blickrichtung aus. Während des Schlags bleiben Bewegung und Richtung gesperrt; diagonale Blickrichtungen verwenden wie im Stillstand die linke bzw. rechte Richtung und erneutes Drücken wird ignoriert. Der Schlag verursacht einmalig ausdauerabhängigen Schaden (Baseline 10) an als Gegner markierten NPCs im Nahkampfbereich vor dem Spieler. Treffer erscheinen als schwebende Schadenszahlen über dem NPC und zeigen kurz eine `hit`-Pose; die Trefferlogik ist auch im Release aktiv, Protokolliert wird nur im Debug-Build.
+- **NPC-Gegner:** NPCs haben standardmäßig 100 HP, optional über `health=` in der Karte festgelegt; die Checkbox `Enemy` legt fest, ob der Charakter schlagbar ist. `Passiv` (greift nicht an) und `Unendlich leben` sind unabhängig davon wählbar. Besiegte NPCs werden nicht mehr gezeichnet, bewegt, angesprochen oder als Hindernis berücksichtigt. Der `TrainingDummy1` ist ein stationäres Trainingsziel mit unendlichem Leben und voreingestellter Gegner-Option; auf der Testkarte steht ein Exemplar. NPC-HP werden noch nicht im Spielstand gespeichert und beim Kartenladen zurückgesetzt; Spieler-HP und Todesablauf bleiben offen.
+- **Pausenmenü** mit `Esc` öffnen und schließen; es bietet `Spiel laden`, `Einstellungen` und `Zum Hauptmenü`. Einstellungen öffnen ein separates Untermenü und führen zurück zum Pausenmenü. `Zum Hauptmenü` fragt vor dem Verwerfen ungespeicherten Fortschritts. **Einstellungen** lassen sich auch direkt im Hauptmenü öffnen. Hoch/Runter wählt VSync, das FPS-Limit (60, 120, 200 oder unbegrenzt), die FPS-Anzeige oder `Controller-Einstellungen`; Links/Rechts, Enter, Leertaste oder ein Linksklick ändern den Wert. Ein Klick schaltet das FPS-Limit zum nächsten Wert weiter. Bei VSync an ist das Limit ausgegraut und nicht auswählbar; der Wert bleibt für VSync aus erhalten. Die FPS-Anzeige ist auch im Release verfügbar. Änderungen werden in `%LOCALAPPDATA%\MyRPG\settings.json` gespeichert und beim Start geladen.
 - **2D-Rendering** mit Spielerfigur, gekacheltem Kartenboden und Kartenobjekten
 - **Kollisionen** mit als solide markierten Kartenobjekten. Nur im Debug-Build zeigt eine ungefüllte Kontur die Spieler-Hitbox. In `src\engine\GameTypes.h` legt `Player::hitboxSize` die Seitenlänge fest; ein positiver `Player::hitboxOffsetY` verschiebt die Hitbox nach unten, ohne das Sprite zu verschieben.
 - **Karten** aus Textdateien im `.map`-Format; enthalten sind eine Testkarte und eine Waldkarte
@@ -33,7 +37,7 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 - **Kartenwechsel** mit Fade-out/Fade-in und pro Trigger festlegbarer Spawn-Position
 - **NPCs**: NPCs können als `npc`-Objekte in Karten platziert, benannt und mit eigenen Laufanimationen versehen werden. Optional bewegen sie sich innerhalb einer im Map-Editor markierten Walking Area; solide NPCs blockieren den Spieler und andere NPCs.
 - **NPC-Dialogues**: `E` spricht den nächsten NPC im Blickfeld an. Linksklick, `E`, Enter oder Leertaste zeigen den nächsten Absatz; `Esc` beendet den Dialogue. Namensgleiche UTF-8-JSON-Dateien in `Assets/Dialogues/` enthalten ein `greeting`-Array mit den Textabsätzen, beispielsweise `Karl Nickel.json`. Ohne Datei erscheint `...`; fehlerhafte Dateien werden gemeldet. Details stehen im Design-Dokument.
-- **Spieler- und NPC-Animationen**: Laufanimationen in acht Richtungen und Stillstandsanimationen in vier Richtungen werden in `.anim`-Dateien beschrieben. Diagonale Blickrichtungen verwenden im Stillstand die linke bzw. rechte Animation.
+- **Spieler- und NPC-Animationen**: Laufanimationen in acht Richtungen, Stillstandsanimationen in vier Richtungen und Angriffsanimationen in vier Richtungen werden in `.anim`-Dateien beschrieben. Diagonale Blickrichtungen verwenden im Stillstand die linke bzw. rechte Animation. NPC-Sprites können zusätzlich eine statische Pose und einen `hit`-Clip (0,2 Sekunden) besitzen.
 - **Magieeffekte**: acht automatisch erkannte GPU-Shader-Effekte (Sparkle, Fire, Lightning, Frost, Vortex, Heal, Shockwave und ein bildschirmfüllender Testeffekt) in `Assets/Shaders/Effects/`. `M` startet Sparkle an der Spielerposition; auf der Testkarte gibt es rechts vom Startpunkt Trigger-Zonen für die Effekte.
 - **Screen Shake**: Ein eigenständiges Trigger-Ereignis erschüttert kurz die Spielwelt. Die Testzone liegt rechts hinter den Magie-Testzonen; Lightning und konfigurierbare Magieeffekte können den Shake zusätzlich auslösen.
 - **Wetter**: Regen, Nebel und Hitze als Shader-Overlays in `Assets/Shaders/Weather/`; das Standardwetter ist pro Karte festlegbar und kann über Trigger geändert oder ausgeschaltet werden. Die Waldkarte startet mit Nebel; auf der Testkarte liegen vier Wetter-Testzonen südlich des Startpunkts.
@@ -53,8 +57,13 @@ Oben bündelt ein Menüband **Datei**, **Karte**, **Bearbeitungsmodus** und **We
 Unter **Datei** erstellen oder öffnen `Neu` und `Oeffnen` Karten in `Assets/Maps` neben der EXE. `Neu` verwendet den Dateinamen als Karten-ID; Namen dürfen Buchstaben, Ziffern, `_` und `-` enthalten. Unter **Karte → Eigenschaften** lassen sich Standardboden und Standardwetter festlegen. Für den Boden ein Sprite auswählen und optional in der Sheet-Ansicht ein einzelnes Tile anklicken; anschließend `Auswahl als Boden setzen` drücken. Ohne Tile wird das ganze Sprite verwendet; eine Mehrfachauswahl ist als Standardboden nicht zulässig. Das Wetter wird aus der scrollbaren Liste gewählt. Neue Karten benötigen vor dem Speichern einen Boden.
 
 - **Platzieren:** Ein Sprite im Browser wählen und auf die Karte klicken oder ziehen, um ein oder mehrere Exemplare zu setzen. Die Sprite-Auswahl aktiviert den Modus automatisch. Links lassen sich Ordner anklicken und mit dem Mausrad scrollen; `Environment` und seine Unterordner sind zunächst geöffnet, `Characters` ist ausgeblendet. Unter **Werkzeuge → Sheet-Ansicht (G)** wählt ein Klick ein Tile; mit `Umschalt` und Ziehen wird ein rechteckiger Bereich von bis zu 4096 Tiles ausgewählt. Anschließend auf die Karte klicken oder die Auswahl aus dem Sheet auf die Karte ziehen. Der Mauszeiger bestimmt die Position des linken oberen Tiles; die Zellen werden einzeln mit je 64 × 64 Welteinheiten und der aktuellen Solid- und Typvorgabe platziert. Mehrfachauswahlen werden pro Klick einmal gesetzt und lassen sich danach einzeln bearbeiten. Ohne gewähltes Tile wird das ganze Sprite platziert.
-- **Auswählen (`Tab`):** Objekte anklicken und ziehen. Rechts schaltet `Solid aktivieren` die Kollision für das ausgewählte Objekt ein oder aus; im Platziermodus gilt die Checkbox als Vorgabe für neue Objekte. `Objekttyp` ändert den Typ des ausgewählten Objekts oder die Vorgabe für neue Objekte. Bei ausgewählten NPCs kann der Anzeigename bearbeitet und über `Dialoguedatei erstellen / bearbeiten` die zugehörige `Assets/Dialogues/<Anzeigename>.json` geöffnet oder als Datei mit einem `greeting`-Array erstellt werden. Ein NPC muss dafür einen gültigen Anzeigenamen haben; gleiche Anzeigenamen teilen sich dieselbe Dialoguedatei. `Entf` entfernt das ausgewählte Objekt oder in diesen beiden Modi ohne Auswahl das oberste Objekt unter dem Mauszeiger; darunter liegende Objekte oder der Standardboden werden wieder sichtbar. Erneutes `Tab` wechselt zurück zu **Platzieren**.
+
+- **Sheet-Ansicht (G):** Öffnet als eigener, verschiebbarer Fenster das gewählte Sprite in Rasteransicht. Die Rasterzelle ist standardmäßig 16 px, per -/+ und Voreinstellungen (8, 16, 32, 64, 128) einstellbar, und wird auf 64 px Spielgröße skaliert. Ein Klick wählt das Tile als Pinsel; `Umschalt` und Ziehen markiert einen rechteckigen Bereich. Im Sheet-Fenster verschieben WASD/Pfeiltasten und die mittlere Maustaste die Ansicht, das Mausrad zoomt um den Mauszeiger. Ein Klick auf die Karte platziert, Ziehen aus dem Sheet-Fenster auf die Karte setzt die Auswahl; der Mauszeiger verankert das linke obere Tile. Ein Sprite ohne gewähltes Tile wird als vollständiges Bild behandelt.
+
+- **Auswählen (`Tab`):** Objekte anklicken und ziehen. Rechts schaltet `Solid aktivieren` die Kollision für das ausgewählte Objekt ein oder aus; im Platziermodus gilt die Checkbox als Vorgabe für neue Objekte. `Objekttyp` ändert den Typ des ausgewählten Objekts oder die Vorgabe für neue Objekte. Bei ausgewählten NPCs können der Anzeigename bearbeitet, die `Walking Area` über `Flaeche bearbeiten` auf dem Raster ein- oder ausmarkiert und über `Dialoguedatei erstellen / bearbeiten` die zugehörige `Assets/Dialogues/<Anzeigename>.json` geöffnet oder als Datei mit einem `greeting`-Array erstellt werden. Ein NPC muss dafür einen gültigen Anzeigenamen haben; gleiche Anzeigenamen teilen sich dieselbe Dialoguedatei. Unter den NPC-Options stehen `Unendlich leben`, `Passiv (greift nicht an)` und `Enemy` als unabhängig voneinander schaltbare Flags sowie `Savepoint`. Beim Platzieren eines `TrainingDummy1` sind `Unendlich leben`, `Passiv` und `Enemy` standardmäßig aktiv. `Entf` entfernt das ausgewählte Objekt oder in diesen beiden Modi ohne Auswahl das oberste Objekt unter dem Mauszeiger; darunter liegende Objekte oder der Standardboden werden wieder sichtbar. Erneutes `Tab` wechselt zurück zu **Platzieren**.
+
 - **Trigger (`T`):** Auf einer freien Stelle ziehen legt eine rechteckige Zone an; ein einfacher Klick erzeugt eine 64 × 64 große Zone. Ziehen im Inneren verschiebt die Zone. Ziehen an den Seiten oder Ecken der ausgewählten Zone ändert ihre Größe; die gegenüberliegende Seite bleibt fest und die Mindestgröße beträgt eine Welteinheit pro Richtung. Mit `Umschalt` lässt sich die Zone auch am Rand verschieben. `Entf` löscht sie, erneutes `T` wechselt zurück zu **Platzieren**.
+
 - **Startpunkt (`P`):** Ein Klick auf die Karte setzt die Spielerposition für `Im Spiel uebernehmen` und kehrt zum vorherigen Modus zurück. `Esc` bricht die Auswahl ab, ohne den Startpunkt zu ändern.
 
 Für die ausgewählte Triggerzone stehen rechts **Kartenwechsel**, **Effekte**, **Wetter** und **Dialogue (Monologue)** sowie `Glow aktivieren` bereit. Ein Trigger hat höchstens ein Ereignis; `Kein Ereignis` in einer der Listen entfernt die bisherige Zuordnung. Glow verändert nur die Darstellung und ist auch im Release sichtbar. Neue Zonen beginnen mit `screen_shake` und ohne Glow. Bei einem Kartenwechsel öffnet `Zielposition auf Karte waehlen` eine nicht bearbeitbare Vorschau: Ein Klick setzt die Zielposition, `Esc` bricht ab. Ohne Angaben gilt `(0, 0)`.
@@ -108,38 +117,45 @@ MyRPG/
 ├── src/
 │   ├── BuildConfig.h              # Freischaltung des Map-Editors
 │   ├── engine/
-│   │   ├── GameTypes.h            # Spielzustand und Datenstrukturen
-│   │   ├── GameEngine.h           # Bewegung, Kollisionen, Trigger und Kartenwechsel
+│   │   ├── AnimationLoader.h      # Parser für .anim-Dateien
+│   │   ├── Combat.h               # Nahkampf, Schaden und Gegnerlogik
+│   │   ├── ControllerInput.h      # Joystick-Eingaben und Geräteauswahl
+│   │   ├── DamageNumberRenderer.h # Schadenszahlen zeichnen
+│   │   ├── DamageNumbers.h        # Zustand der schwebenden Schadenszahlen
+│   │   ├── DialogueBox.h          # Dialoguefenster und Absatzsteuerung
+│   │   ├── DialogueLoader.h       # JSON-Dialogues für NPCs
+│   │   ├── GameEngine.h           # Bewegung, Kollisionen, Trigger, Kartenwechsel und Ausdauer
 │   │   ├── GameRenderer.h         # Rendering, Kamera und Textur-Cache
+│   │   ├── GameTypes.h            # Spielzustand und Datenstrukturen
 │   │   ├── MagicEffectRegistry.h  # Automatische Magie-Shader-Erkennung
 │   │   ├── MagicEffects.h         # Zustand der laufenden Magieeffekte
 │   │   ├── MagicRenderer.h        # Darstellung der Magieeffekte
-│   │   ├── Weather.h              # Wetterzustand und Shader-Erkennung
-│   │   ├── WeatherRenderer.h      # Wetter-Shader-Overlay
-│   │   ├── MapLoader.h            # Parser für .map-Dateien
-│   │   ├── DialogueBox.h             # Dialoguefenster und Absatzsteuerung
-│   │   ├── DialogueLoader.h          # JSON-Dialogues für NPCs
 │   │   ├── MainMenu.h             # Titelbildschirm und Hauptmenü
-│   │   ├── MenuFont.h              # Gemeinsame Systemschrift für Menüs
-│   │   ├── SaveGameStore.h         # Mehrere benannte Spielstände
-│   │   ├── SettingsMenu.h         # Einstellungsmenü und VSync
+│   │   ├── MapLoader.h            # Parser für .map-Dateien
+│   │   ├── MenuFont.h             # Gemeinsame Systemschrift für Menüs
+│   │   ├── PauseMenu.h            # Pausenmenü
+│   │   ├── SaveGameStore.h        # Mehrere benannte Spielstände
+│   │   ├── SettingsMenu.h         # Einstellungsmenü, VSync und Controller-Einstellungen
 │   │   ├── SettingsStore.h        # JSON-Einstellungen laden und speichern
+│   │   ├── SoundEffects.h         # Klick-, Schlag- und Schrittsounds
 │   │   ├── UserDataFiles.h        # Gemeinsame Speicher-/Benutzerdaten-Hilfen
-│   │   └── AnimationLoader.h      # Parser für .anim-Dateien
+│   │   ├── Weather.h              # Wetterzustand und Shader-Erkennung
+│   │   └── WeatherRenderer.h      # Wetter-Shader-Overlay
 │   └── editor/
 │       ├── AssetBrowser.h         # Sprite-Auswahl des Map-Editors
 │       ├── MapDocument.h          # Kartenmodell und sicheres Speichern
 │       └── MapEditor.h            # Editorfenster und Bedienlogik
 ├── Assets/
 │   ├── Animations/Characters/     # Spieler- und NPC-Animationen im .anim-Format
-│   ├── Dialogues/                   # UTF-8-JSON-Dialogues für benannte NPCs
+│   ├── Dialogues/                 # UTF-8-JSON-Dialogues für benannte NPCs
 │   ├── Maps/                      # Town1.map (Startkarte), 0001_TestMap.map und 0001_Forest.map
 │   ├── Shaders/Effects/           # GLSL-Shader der Magieeffekte
 │   ├── Shaders/Weather/           # GLSL-Shader für Regen, Nebel und Hitze
-│   ├── UI/                        # Titelbildschirm
+│   ├── Sounds/                    # Klick, Angriff und Schritte als WAV-Dateien
 │   ├── Sprites/
 │   │   ├── Characters/            # Spieler-Spritesheets
 │   │   └── Environment/           # Umgebungs- und Wald-Sprites
+│   ├── UI/                        # Titelbildschirm
 │   └── screenshots/               # README-Bilder, nicht Teil des Game-Builds
 ├── MyRPG.vcxproj                  # Visual-Studio-Projekt und Asset-Kopierschritt
 ├── MyRPG.slnx                     # Visual-Studio-Lösung
@@ -161,7 +177,7 @@ TRIGGER <id> <x> <y> <width> <height> <eventName> [glow=0|1] [spawn_x=<x> spawn_
 Für `npc`-Objekte sind zusätzlich optionale Angaben möglich:
 
 ```text
-OBJECT <id> npc <x> <y> <spritePath> solid=<0|1> [name=<url-kodierter-Name>] [savepoint=0|1] [walking_area=1] [walk_cells=<x>,<y>;...]
+OBJECT <id> npc <x> <y> <spritePath> solid=<0|1> [name=<url-kodierter-Name>] [savepoint=0|1] [walking_area=1] [walk_cells=<x>,<y>;...] [health=<positiveGanzzahl>] [infinite_health=0|1] [passive=0|1] [enemy=0|1]
 ```
 
 - `MAP` setzt die erforderliche Karten-ID. `GROUND <spritePath> [tile=<x>,<y>,<breite>,<höhe>]` füllt den sichtbaren Kartenbereich mit dem ganzen Standard-Bodensprite oder dem optionalen Texturausschnitt als 64 × 64 große Kacheln. Ungültige oder mehrfache Tile-Angaben verhindern das Laden; liegt der Ausschnitt außerhalb der Textur, wird ein Fehler gemeldet und ein grüner Ersatzboden angezeigt.
@@ -169,6 +185,7 @@ OBJECT <id> npc <x> <y> <spritePath> solid=<0|1> [name=<url-kodierter-Name>] [sa
 - `OBJECT` platziert ein Sprite in Weltkoordinaten. `ground` bezeichnet Bodenobjekte und `scenery` Dekoration; beide Typen rasten beim Platzieren und Verschieben auf das 64-Pixel-Raster ein. `wall` steht für Wände/Barrieren und `npc` für Charaktere; diese Typen sind frei positionierbar. Der frühere Typ `untergrund` bleibt lesbar; neue oder geänderte Bodenobjekte speichert der Editor als `ground`, unveränderte Zeilen bleiben erhalten.
 - `solid` legt unabhängig vom Objekttyp fest, ob das Objekt den Spieler blockiert: `solid=1` aktiviert die Kollision, `solid=0` lässt den Spieler hindurch. Auch `scenery`, `wall` und `npc` blockieren also nur, wenn `solid=1` gesetzt ist. Für Boden- und Deko-Objekte, die begehbar sein sollen, wird üblicherweise `solid=0` verwendet.
 - Bei `npc` legt `name` den Anzeigenamen und damit den Namen der optionalen Dialoguedatei unter `Assets/Dialogues/` fest. `savepoint=1` aktiviert den Speicherdialog nach der Begrüßung; die Option lässt sich im NPC-Eigenschaftenpanel des Map-Editors setzen. Standard ist `0`. `walking_area=1` aktiviert die freie Bewegung innerhalb der mit `walk_cells` angegebenen 64-Pixel-Rasterfelder. Das Startfeld des NPCs sollte in dieser Liste enthalten sein.
+- `health`, `infinite_health`, `passive` und `enemy` gelten ausschließlich für NPCs und dürfen jeweils nur einmal angegeben werden. Ohne Angaben gelten 100 HP, endliches Leben, Passivität und `enemy=0`; beim `TrainingDummy1` sind `infinite_health=1` und `enemy=1` die Asset-Vorgaben. Explizite Flags überschreiben diese Vorgaben. Ungültige, mehrfache oder nicht positive HP-Angaben verhindern das Laden.
 - `TRIGGER` definiert ein rechteckiges Ereignisgebiet in Weltkoordinaten. Das Ereignis wird beim Betreten ausgelöst; nach Verlassen kann es bei erneutem Betreten wieder ausgelöst werden. Der Ereignisname `none` bedeutet, dass beim Betreten nichts ausgelöst wird; er unterscheidet sich von `weather_none`, das das Wetter ausschaltet. `glow` ist optional und standardmäßig `0`. Mit `glow=1` erhält das Gebiet einen pulsierenden, additiven Shader-Glow. Das ist nur Darstellung und ändert weder Auslösung noch Kollision; der Glow ist auch im Release-Build sichtbar. Wenn Shader nicht unterstützt werden, wird stattdessen ein einfaches Rechteck gezeichnet. Debug-Markierungen der Trigger bleiben auf Debug-Builds beschränkt.
 
 Beispiel:
@@ -214,7 +231,7 @@ Trigger-Ereignisse der Form `weather_<shaderName>` schalten auf den gleichnamige
 
 ## 🔭 Ausblick
 
-MyRPG ist noch im Prototyp-Stadium. Zum langfristigen Ziel gehören eine einfachere Erstellung von Inhalten ohne Programmierkenntnisse sowie weitere Adventure-Systeme wie Kampf, Inventar und Story-Skripte. Benannte Spielstände, Karten, Animationen, NPCs, Dialogues und Sprites sind bereits als datengetrennte Inhalte vorhanden; Skript-Laufzeit und komplexere Spielsysteme folgen schrittweise.
+MyRPG ist noch im Prototyp-Stadium. Zum langfristigen Ziel gehören eine einfachere Erstellung von Inhalten ohne Programmierkenntnisse sowie weitere Adventure-Systeme wie Kampf, Inventar und Story-Skripte. Benannte Spielstände, Karten, Animationen, NPCs, Dialogues und Sprites sind bereits als datengetrennte Inhalte vorhanden; der erste Nahkampf mit einem Trainingsgegner ist ergänzt. Skript-Laufzeit, Inventar, eigene Spieler-HP und komplexere Spielsysteme folgen schrittweise.
 
 ## 🔧 Entwicklungshinweise
 
