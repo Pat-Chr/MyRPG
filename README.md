@@ -28,19 +28,19 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 - **Controller-Support:** SFMLs herstellerunabhängige Joystick-Schnittstelle verwendet standardmäßig das erste verbundene Gerät. Über `Einstellungen → Controller-Einstellungen` lässt sich die Steuerung standardmäßig ausschalten, aktivieren, ein erkanntes Gerät auswählen und die Belegung anpassen. Die Geräteauswahl wird anhand von Hersteller-ID, Produkt-ID, Gerätename und Reihenfolge gespeichert und beim erneuten Verbinden wieder gefunden; fehlt das gewählte Gerät, zeigt das Menü dies an. X/Y und falls vorhanden das Steuerkreuz bewegen die Figur und navigieren Menüs mit 50 % Totzone. Die vier Richtungen, Sprint, Schlag, Interaktion/Bestätigen, Magie, Pause und die Spielstandaktionen Löschen, Neu und Laden lassen sich einzeln per Taste oder Stick-/Steuerkreuzachse belegen; eine neu vergebene Taste bzw. Achsrichtung entfernt eine vorherige Zuweisung derselben Richtung, Esc bricht ab. Die Belegung funktioniert auch bei ausgeschaltetem Controller; Spielernamen benötigen weiterhin Tastatureingabe.
 - **Sprint und Ausdauer:** Die Ausdauer beträgt 100 Punkte und sinkt beim tatsächlichen Sprinten um 27 Punkte pro Sekunde; ohne Sprinten regeneriert sie um 36 Punkte pro Sekunde. Wird sie beim Sprinten vollständig verbraucht, bleibt sie beim Weitergehen auf null, bis der Spieler stehenbleibt; bei leerer Ausdauer ist Sprinten bis zum Loslassen der Umschalttaste gesperrt. Jeder gestartete Schlag verbraucht die gesamte Ausdauer; während der Schlaganimation regeneriert sie nicht. Der Angriffsschaden skaliert mit der verbleibenden Ausdauer (bei ≤ 10 % kein Schaden).
 - **Schlag / Nahkampf:** Leertaste löst eine einmalige Schlaganimation in Blickrichtung aus. Während des Schlags bleiben Bewegung und Richtung gesperrt; diagonale Blickrichtungen verwenden wie im Stillstand die linke bzw. rechte Richtung und erneutes Drücken wird ignoriert. Der Schlag verursacht einmalig ausdauerabhängigen Schaden (Baseline 10) an als Gegner markierten NPCs im Nahkampfbereich vor dem Spieler. Treffer erscheinen als schwebende Schadenszahlen über dem NPC und zeigen kurz eine `hit`-Pose; die Trefferlogik ist auch im Release aktiv, Protokolliert wird nur im Debug-Build.
-- **NPC-Gegner:** NPCs haben standardmäßig 100 HP, optional über `health=` in der Karte festgelegt; die Checkbox `Enemy` legt fest, ob der Charakter schlagbar ist. `Passiv` (greift nicht an) und `Unendlich leben` sind unabhängig davon wählbar. Besiegte NPCs werden nicht mehr gezeichnet, bewegt, angesprochen oder als Hindernis berücksichtigt. Der `TrainingDummy1` ist ein stationäres Trainingsziel mit unendlichem Leben und voreingestellter Gegner-Option; auf der Testkarte steht ein Exemplar. NPC-HP werden noch nicht im Spielstand gespeichert und beim Kartenladen zurückgesetzt; Spieler-HP und Todesablauf bleiben offen.
+- **NPC-Gegner:** NPCs haben standardmäßig 100 HP, optional über `health=` in der Karte festgelegt; die Checkbox `Enemy` legt fest, ob der Charakter schlagbar ist. `Passiv` (greift nicht an) und `Unendlich leben` sind unabhängig davon wählbar. Besiegte NPCs werden nicht mehr gezeichnet, bewegt, angesprochen oder als Hindernis berücksichtigt. Der `TrainingDummy1` ist ein stationäres Trainingsziel mit unendlichem Leben und voreingestellter Gegner-Option; auf Town1 steht ein Exemplar. NPC-HP werden noch nicht im Spielstand gespeichert und beim Kartenladen zurückgesetzt; Spieler-HP und Todesablauf bleiben offen.
 - **Pausenmenü** mit `Esc` öffnen und schließen; es bietet `Spiel laden`, `Einstellungen` und `Zum Hauptmenü`. Einstellungen öffnen ein separates Untermenü und führen zurück zum Pausenmenü. `Zum Hauptmenü` fragt vor dem Verwerfen ungespeicherten Fortschritts. **Einstellungen** lassen sich auch direkt im Hauptmenü öffnen. Hoch/Runter wählt VSync, das FPS-Limit (60, 120, 200 oder unbegrenzt), die FPS-Anzeige oder `Controller-Einstellungen`; Links/Rechts, Enter, Leertaste oder ein Linksklick ändern den Wert. Ein Klick schaltet das FPS-Limit zum nächsten Wert weiter. Bei VSync an ist das Limit ausgegraut und nicht auswählbar; der Wert bleibt für VSync aus erhalten. Die FPS-Anzeige ist auch im Release verfügbar. Änderungen werden in `%LOCALAPPDATA%\MyRPG\settings.json` gespeichert und beim Start geladen.
 - **2D-Rendering** mit Spielerfigur, gekacheltem Kartenboden und Kartenobjekten
 - **Kollisionen** mit als solide markierten Kartenobjekten. Nur im Debug-Build zeigt eine ungefüllte Kontur die Spieler-Hitbox. In `src\engine\GameTypes.h` legt `Player::hitboxSize` die Seitenlänge fest; ein positiver `Player::hitboxOffsetY` verschiebt die Hitbox nach unten, ohne das Sprite zu verschieben.
-- **Karten** aus Textdateien im `.map`-Format; enthalten sind eine Testkarte und eine Waldkarte
-- **Trigger** für den visuellen Magieeffekt und für dynamische Kartenwechsel
+- **Karten** aus Textdateien im `.map`-Format; enthalten sind Town1 als Startkarte und die Waldkarte `0001_Forest`.
+- **Trigger** für Magieeffekte, Wetterwechsel, Screen Shake, Monologe und dynamische Kartenwechsel.
 - **Kartenwechsel** mit Fade-out/Fade-in und pro Trigger festlegbarer Spawn-Position
 - **NPCs**: NPCs können als `npc`-Objekte in Karten platziert, benannt und mit eigenen Laufanimationen versehen werden. Optional bewegen sie sich innerhalb einer im Map-Editor markierten Walking Area; solide NPCs blockieren den Spieler und andere NPCs.
 - **NPC-Dialogues**: `E` spricht den nächsten NPC im Blickfeld an. Linksklick, `E`, Enter oder Leertaste zeigen den nächsten Absatz; `Esc` beendet den Dialogue. Namensgleiche UTF-8-JSON-Dateien in `Assets/Dialogues/` enthalten ein `greeting`-Array mit den Textabsätzen, beispielsweise `Karl Nickel.json`. Ohne Datei erscheint `...`; fehlerhafte Dateien werden gemeldet. Details stehen im Design-Dokument.
 - **Spieler- und NPC-Animationen**: Laufanimationen in acht Richtungen, Stillstandsanimationen in vier Richtungen und Angriffsanimationen in vier Richtungen werden in `.anim`-Dateien beschrieben. Diagonale Blickrichtungen verwenden im Stillstand die linke bzw. rechte Animation. NPC-Sprites können zusätzlich eine statische Pose und einen `hit`-Clip (0,2 Sekunden) besitzen.
-- **Magieeffekte**: acht automatisch erkannte GPU-Shader-Effekte (Sparkle, Fire, Lightning, Frost, Vortex, Heal, Shockwave und ein bildschirmfüllender Testeffekt) in `Assets/Shaders/Effects/`. `M` startet Sparkle an der Spielerposition; auf der Testkarte gibt es rechts vom Startpunkt Trigger-Zonen für die Effekte.
-- **Screen Shake**: Ein eigenständiges Trigger-Ereignis erschüttert kurz die Spielwelt. Die Testzone liegt rechts hinter den Magie-Testzonen; Lightning und konfigurierbare Magieeffekte können den Shake zusätzlich auslösen.
-- **Wetter**: Regen, Nebel und Hitze als Shader-Overlays in `Assets/Shaders/Weather/`; das Standardwetter ist pro Karte festlegbar und kann über Trigger geändert oder ausgeschaltet werden. Die Waldkarte startet mit Nebel; auf der Testkarte liegen vier Wetter-Testzonen südlich des Startpunkts.
+- **Magieeffekte**: acht automatisch erkannte GPU-Shader-Effekte (Sparkle, Fire, Lightning, Frost, Vortex, Heal, Shockwave und ein bildschirmfüllender Testeffekt) in `Assets/Shaders/Effects/`. `M` startet Sparkle an der Spielerposition; auf Town1 gibt es rechts vom Startpunkt Trigger-Zonen für die Effekte.
+- **Screen Shake**: Ein eigenständiges Trigger-Ereignis erschüttert kurz die Spielwelt. Die Testzone liegt auf Town1 hinter den Magie-Testzonen; Lightning und konfigurierbare Magieeffekte können den Shake zusätzlich auslösen.
+- **Wetter**: Regen, Nebel, Hitze und Schnee als Shader-Effekte in `Assets/Shaders/Weather/`; das Standardwetter ist pro Karte festlegbar und kann über Trigger geändert oder ausgeschaltet werden. Die Waldkarte startet mit Nebel; auf Town1 liegen fünf Wetter-Testzonen.
 - **Textur-Cache** zur Wiederverwendung geladener Texturen
 - **Kamera und Letterbox-Viewport** mit einer Basisauflösung von 1280 × 960 (4:3); das Seitenverhältnis bleibt beim Ändern der Fenstergröße erhalten
 - **Debug-Anzeigen** für Karten-ID, Position, letztes Ereignis, Raster und Triggerbereiche nur im Debug-Build. Im Release-Build bleiben diese Anzeigen verborgen; die Trigger-Funktion selbst bleibt aktiv.
@@ -148,9 +148,9 @@ MyRPG/
 ├── Assets/
 │   ├── Animations/Characters/     # Spieler- und NPC-Animationen im .anim-Format
 │   ├── Dialogues/                 # UTF-8-JSON-Dialogues für benannte NPCs
-│   ├── Maps/                      # Town1.map (Startkarte), 0001_TestMap.map und 0001_Forest.map
+│   ├── Maps/                      # Town1.map (Startkarte) und 0001_Forest.map
 │   ├── Shaders/Effects/           # GLSL-Shader der Magieeffekte
-│   ├── Shaders/Weather/           # GLSL-Shader für Regen, Nebel und Hitze
+│   ├── Shaders/Weather/           # GLSL-Shader für Regen, Nebel, Hitze und Schnee
 │   ├── Sounds/                    # Klick, Angriff und Schritte als WAV-Dateien
 │   ├── Sprites/
 │   │   ├── Characters/            # Spieler-Spritesheets
@@ -191,15 +191,15 @@ OBJECT <id> npc <x> <y> <spritePath> solid=<0|1> [name=<url-kodierter-Name>] [sa
 Beispiel:
 
 ```text
-MAP 0001_TestMap
+MAP 02_Dorf_Silberbach
 GROUND Assets/Sprites/Environment/Forest/forest_ground.png
 WEATHER rain
 OBJECT rock_01 scenery -192 -64 Assets/Sprites/Environment/Forest/forest_rock.png solid=1
 OBJECT path_01 ground -64 0 Assets/Sprites/Environment/Forest/forest_path.png solid=0
-TRIGGER magic_fire 448 -32 64 64 magic_fire glow=1
-TRIGGER screen_shake_test 1408 -32 64 64 screen_shake glow=1
-TRIGGER clear_weather -32 544 64 64 weather_none glow=1
-TRIGGER north_path_to_forest -64 -260 220 120 Load_0001_Forest glow=1 spawn_x=-128 spawn_y=1024
+TRIGGER magic_fire 480 672 64 64 magic_fire glow=1
+TRIGGER screen_shake_test 1248 672 64 64 screen_shake glow=1
+TRIGGER clear_weather 544 480 64 64 weather_none glow=1
+TRIGGER north_path_to_forest 936.741455 1359.77417 64 120.705322 Load_0001_Forest glow=0 spawn_x=-246.800049 spawn_y=1056.3999
 ```
 
 `dialogue` lädt `Assets\Dialogues\<Trigger-ID>.json`, beispielsweise für `TRIGGER erster_blick 0 128 64 64 dialogue` die Datei `erster_blick.json`:
@@ -217,9 +217,9 @@ Die Hauptfigur blickt während des Monologues zum Bildschirm; das Spiel pausiert
 
 `magic_<name>` startet beim Betreten den vorhandenen Effekt gleichen Namens an der Spielerposition, zum Beispiel `magic_fire` für `Assets/Shaders/Effects/magic_fire.frag`. Der Lightning-Trigger startet zusätzlich einen Screen Shake.
 
-`screen_shake` startet unabhängig von einem Magieeffekt einen kurzen Screen Shake (Stärke 8 Pixel, Dauer 0,32 Sekunden). Nach Verlassen und erneutem Betreten der Zone wird er erneut ausgelöst. Die Testzone liegt bei x=1408, y=-32. Wetter-Overlay und UI bleiben bildschirmfest.
+`screen_shake` startet unabhängig von einem Magieeffekt einen kurzen Screen Shake (Stärke 8 Pixel, Dauer 0,32 Sekunden). Nach Verlassen und erneutem Betreten der Zone wird er erneut ausgelöst. Die Testzone `screen_shake_test` liegt auf Town1 bei x=1248, y=672. Wetter-Overlay und UI bleiben bildschirmfest.
 
-Trigger-Ereignisse der Form `weather_<shaderName>` schalten auf den gleichnamigen automatisch erkannten Shader um; `weather_none` schaltet das Wetter aus. Beispielsweise aktiviert `weather_rain` die Datei `rain.frag`. Das Wetter bleibt bis zur nächsten Änderung aktiv. Beim erfolgreichen Kartenwechsel übernimmt die Zielkarte ihr eigenes Standardwetter; schlägt der Wechsel fehl, bleibt das bisherige Wetter erhalten. Auf der Testkarte liegen die Wetterzonen südlich des Startpunkts bei x=-32 und y=224, 384, 544 und 704 (Regen, Nebel, aus, Hitze).
+Trigger-Ereignisse der Form `weather_<shaderName>` schalten auf den gleichnamigen automatisch erkannten Shader um; `weather_none` schaltet das Wetter aus. Beispielsweise aktiviert `weather_rain` die Datei `rain.frag`. Das Wetter bleibt bis zur nächsten Änderung aktiv. Beim erfolgreichen Kartenwechsel übernimmt die Zielkarte ihr eigenes Standardwetter; schlägt der Wechsel fehl, bleibt das bisherige Wetter erhalten. Auf Town1 liegen die Wetterzonen bei y=480: Regen, Nebel, aus, Hitze und Schnee von x=288 bis x=800.
 
 `Load_<dateiname>` lädt `Assets/Maps/<dateiname>.map`, zum Beispiel lädt `Load_0002_Cave` die Datei `Assets/Maps/0002_Cave.map`. Der Dateiname ohne Endung darf keine Leerzeichen oder Pfadtrennzeichen enthalten; die `MAP`-ID in der Datei muss vorhanden sein, aber nicht dem Dateinamen entsprechen. Neue Karten benötigen keinen Codeeintrag. Die optionalen Trigger-Angaben `spawn_x` und `spawn_y` legen gemeinsam die Zielposition fest; ohne sie gilt `(0, 0)`. So können verschiedene Übergänge unterschiedliche Einstiegspunkte verwenden. Die Zielposition sollte frei von Hindernissen und nicht innerhalb eines sofort zurückführenden Triggers liegen. Wenn das Laden fehlschlägt, bleibt die bisherige Karte aktiv und ein Fehler wird auf stderr ausgegeben. Die Startkarte ist weiterhin in der Engine festgelegt.
 
@@ -231,7 +231,7 @@ Trigger-Ereignisse der Form `weather_<shaderName>` schalten auf den gleichnamige
 
 ## 🔭 Ausblick
 
-MyRPG ist noch im Prototyp-Stadium. Zum langfristigen Ziel gehören eine einfachere Erstellung von Inhalten ohne Programmierkenntnisse sowie weitere Adventure-Systeme wie Kampf, Inventar und Story-Skripte. Benannte Spielstände, Karten, Animationen, NPCs, Dialogues und Sprites sind bereits als datengetrennte Inhalte vorhanden; der erste Nahkampf mit einem Trainingsgegner ist ergänzt. Skript-Laufzeit, Inventar, eigene Spieler-HP und komplexere Spielsysteme folgen schrittweise.
+Der spielbare Prototyp umfasst bereits benannte Spielstände mit Spielzeit, manuelle Speicherpunkte über NPCs, einen Map-Editor, datengetriebene Karten und Trigger, NPC-Dialogues und Monologe, grundlegenden Nahkampf, Ausdauer, Controller-Unterstützung sowie Magie-, Wetter- und Soundeffekte. Die Roadmap konzentriert sich daher auf noch fehlende Spielsysteme: aktive Gegner-KI und Spieler-HP mit Todes-/Respawn-Ablauf, Inventar und Progression, Quests, Dialogoptionen, Hintergrundmusik sowie Skript- und Cutscene-Unterstützung. Das langfristige Ziel bleibt, eigene Adventures möglichst ohne Programmierkenntnisse erstellen zu können; eine allgemeine Skript-Laufzeit und vollständige Content-Werkzeuge sind noch nicht vorhanden.
 
 ## 🔧 Entwicklungshinweise
 

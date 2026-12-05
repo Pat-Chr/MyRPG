@@ -62,7 +62,7 @@ Steuerung eines einzelnen Spieler-Avatars im Fensterraum.
 ### 4.1 Bewegung
 - Laufgeschwindigkeit: 220 px/s (`Player.speed`)
 - Sprint: Linke oder rechte Umschalttaste bei gleichzeitiger Bewegung; 1,65-fache Laufgeschwindigkeit. Die Ausdauer beträgt 100 Punkte, sinkt beim tatsächlichen Sprinten um 27 Punkte/s und regeneriert ohne Sprinten um 36 Punkte/s. Wird sie beim Sprinten vollständig verbraucht, bleibt sie beim Weitergehen auf null, bis der Spieler stehenbleibt. Bei leerer Ausdauer ist Sprinten bis zum Loslassen der Umschalttaste gesperrt. Jeder gestartete Schlag verbraucht die gesamte Ausdauer; während der Schlaganimation regeneriert sie nicht.
-- Kollision: Bewusst offen (Prototyp-Phase), als nächster technischer Schritt geplant
+- Kollision: Spieler und NPCs werden durch als solide markierte Kartenobjekte und solide NPCs blockiert. Spieler- und NPC-Hitboxen sind konfigurierbar; Debug-Builds zeigen ihre Konturen.
 
 ### 4.2 Kampf
 - Echtzeit / Rundenbasiert: Echtzeit
@@ -90,7 +90,7 @@ Steuerung eines einzelnen Spieler-Avatars im Fensterraum.
 - Freischaltungen: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 
 ### 4.5 Gegner/KI
-- Erster Gegner: `TrainingDummy1.png`, stationäres Trainingsziel mit unendlichem Leben, `passive=1` und `enemy=1`. Auf der Testkarte steht ein Exemplar; seine Position ist im Map-Editor frei festgelegt.
+- Erster Gegner: `TrainingDummy1.png`, stationäres Trainingsziel mit unendlichem Leben, `passive=1` und `enemy=1`. Auf Town1 steht ein Exemplar; seine Position ist im Map-Editor frei festgelegt.
 - Gegnerstatus: Die eigene NPC-Checkbox `Enemy` legt fest, ob der Charakter schlagbar ist. Normale und bisherige NPCs sind standardmäßig keine Gegner; beim TrainingDummy ist die Option standardmäßig aktiv. `Enemy` ist unabhängig von `Passiv` und `Unendlich leben`: Ein passiver Gegner kann getroffen werden, greift aber nicht an.
 - Passivität: Die NPC-Checkbox `Passiv` bedeutet, dass der Charakter nicht angreift. Bestehende NPCs bleiben standardmäßig passiv. Aktive Angriffs-KI, Gegnerschaden und Spieler-HP sind noch nicht implementiert; das Ausschalten des Flags allein aktiviert in dieser Phase noch keine Angriffe.
 - Verhaltensmuster weiterer Gegner: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
@@ -203,8 +203,8 @@ Mischung aus ernst und leicht humorvoll
 Warm/erdig
 
 ### Animation
-- Spieler: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
-- Gegner: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
+- Spieler: Lauf- und Stillstandsanimationen in acht bzw. vier Richtungen sowie Angriffsanimationen in vier Richtungen; in `.anim`-Dateien konfiguriert.
+- NPCs: Richtungsabhängige Idle-/Walk-Animationen oder statische Posen; optionale `hit`-Clips.
 - NPCs und Spieler verwenden aus der Sprite-Silhouette erzeugte, weichgezeichnete Bodenschatten. Im Spiel werden sie unabhängig von Spritegröße und Animation nach ihrer gemeinsamen Bodenposition von oben nach unten gezeichnet. Bei gleicher Y-Position stehen NPCs in Kartenreihenfolge und der Spieler zuletzt. Andere Kartenobjekte bleiben in ihrer Kartenreihenfolge unter den Figuren. Auch im Editor erscheinen NPCs über anderen Kartenobjekten, nach Y-Position und bei gleicher Y-Position in Kartenreihenfolge; Auswahl und Löschen berücksichtigen diese Reihenfolge.
 - VFX: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 
@@ -275,7 +275,7 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 - NPCs: Für ein Sprite `Assets/Sprites/Characters/NPC_<name>.png` definiert die Datei `Assets/Animations/Characters/NPC_<name>.anim` die Animationen aller Richtungen; die Zuordnung erfolgt anhand des Sprite-Dateinamens ohne Endung. `NPC_Trader1.png` hat ein 512x1024-Sheet mit vier 128x128-Frames je Richtung und Zustand. Im Editor wählt man das vollständige Sprite aus der Kategorie `NPCs`; dabei wird der Objekttyp `npc` als Platzierungsvorgabe eingestellt. In der Sprite-Liste und Platzierungsvorschau erscheint der erste Frame von `idle_down`, sofern eine gültige Animationsdefinition vorliegt. Mit `Solid` wird die Kollision festgelegt. Nach dem Platzieren kann im Auswahlmodus für jeden NPC ein optionaler Anzeigename mit bis zu 32 Unicode-Zeichen einschließlich Leerzeichen festgelegt werden; ein leerer Name blendet die Namenszeile aus. NPCs stehen zunächst nach vorne und animieren während der Spielzeit. `E` unterbricht einen Lauf und richtet den NPC zum Spieler; seine Blickrichtung bleibt bis zur nächsten Bewegung oder zum nächsten Ansprechen erhalten. Ohne Animation oder mit expliziter `tile=`-Auswahl bleibt das Sprite statisch, kann sich aber bei aktivierter Walking Area bewegen. Fehlt eine namensgleiche Dialoguedatei, verwenden NPCs den Standarddialogue `...`.
 - Walking Area: Im Auswahlmodus kann für jeden NPC die Option aktiviert und über `Flaeche bearbeiten` das 64-Pixel-Raster feldweise per Klick markiert oder wieder entfernt werden; `Esc` beendet die Bearbeitung. Die Markierung bleibt auch bei ausgeschalteter Option erhalten. Das Rasterfeld mit der NPC-Startposition muss markiert sein. Nach einer Anfangspause und anschließend jeweils 2 bis 4 Sekunden Stillstand läuft der NPC mit 90 Welteinheiten pro Sekunde zu einem zufällig gewählten, seitlich angrenzenden markierten Feldmittelpunkt. Er bewegt sich nur innerhalb der zusammenhängenden markierten Felder; falls seine Startposition nicht mittig liegt, läuft er zunächst zum Mittelpunkt seines Startfelds. Hindernisse mit `solid=1` und der Spieler blockieren ihn; bei einer Blockade hält er an und versucht es nach einer Pause erneut. Beim Dialogue, Editor und Kartenübergang pausiert die Bewegung. Ohne aktivierte Option oder ohne markiertes Startfeld bleibt der NPC wie bisher stehen. Ein Typwechsel entfernt die Walking Area erst nach Bestätigung.
 - Wandbereiche: Der Editor-Modus `Wand (B)` zeigt ein 32×32-Raster und markiert oder entfernt per Klick oder Ziehen Viertel der 64×64-Felder. Ein Pinselstrich fügt Felder hinzu, wenn er auf einem leeren Feld beginnt, und entfernt sie, wenn er auf einem markierten Feld beginnt; bereits passende Felder bleiben unverändert. Die rot markierten Viertelfelder sind unabhängig von Sprites und Objekten, bleiben im Editor sichtbar und blockieren Spieler und NPCs anhand ihrer Hitbox auch im Release-Build; im Spiel werden sie nicht gezeichnet. Randberührung allein blockiert nicht. Auch die Prüfung von Spielständen und Editor-Zielpositionen berücksichtigt sie.
-- Map-Format (Prototyp): textbasiert, eine Datei pro Map (z. B. `0001_TestMap.map`)
+- Map-Format: textbasiert, eine Datei pro Map (z. B. `Town1.map` oder `0001_Forest.map`)
 - Zeilenformat: `MAP`, `GROUND`, `WEATHER`, `WALL_CELLS`, `WALL_QUARTER_CELLS`, `OBJECT`, `TRIGGER`; `GROUND <spritePath> [tile=<x>,<y>,<breite>,<höhe>]` füllt den sichtbaren Kartenbereich mit dem ganzen Sprite oder dem optionalen Texturausschnitt als 64×64-Standardboden. Ungültige oder mehrfache Tile-Angaben verhindern das Laden; ein außerhalb der Textur liegender Ausschnitt wird gemeldet und als grüner Ersatzboden angezeigt.
 - `WALL_QUARTER_CELLS <x>,<y>[;<x>,<y>...]` speichert optionale Wand-Viertelfelder als ganzzahlige 32-Pixel-Rasterindizes von -2000000 bis 2000001, maximal 16384 unterschiedliche Felder. Die bisherige Direktive `WALL_CELLS` bleibt mit ihren 64-Pixel-Indizes von -1000000 bis 1000000 und maximal 4096 Feldern lesbar; jedes alte Feld entspricht vier Viertelfeldern. Unveränderte Zeilen bleiben beim Speichern erhalten, bei Änderung der Wandbereiche wird das neue Format geschrieben. Ungültige, mehrfache oder kombinierte Wanddirektiven verhindern das Laden; ohne Direktive gibt es keine Wandfelder.
 - Standardboden im Editor: Ein Sprite und optional ein einzelnes Tile in der Sheet-Ansicht auswählen, dann unter `Karte → Eigenschaften` die Auswahl als Boden setzen. Ohne Tile wird das ganze Sprite verwendet; eine Mehrfachauswahl wird mit einer Fehlermeldung abgelehnt. Sprite und Ausschnitt werden in der Karte gespeichert.
@@ -296,18 +296,18 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 
 ## 12. Produktion & Scope
 ### Must / Should / Could
-- **Must:** `RenderGame` implementieren, Kollisionsdetektion ergänzen; Basis-Spielstand für Karte und Position umgesetzt
-- **Should:** Gegner/Hindernisse integrieren
-- **Could:** Erweiterte Systeme (Inventar, Fähigkeiten, Story-Content)
+- **Must:** Aktive Gegner-KI sowie Spieler-HP, Schaden, Tod und Respawn ergänzen.
+- **Should:** Inventar, Gegenstände und Progressionssysteme entwickeln.
+- **Could:** Quests, Dialogoptionen, Skript-/Cutscene-Unterstützung und zusätzliche Spielinhalte ergänzen.
 
 ### Meilensteine
-- Aktueller Stand: Prototyp
-- Weitere Meilensteine und Inhalte werden auf dem Entwicklungsweg ergänzt
+- Aktueller Stand: Spielbarer Prototyp mit Karten, Kollisionen, Editor, Savepoints, Dialogues, grundlegendem Nahkampf und Effekten.
+- Weitere Meilensteine und Inhalte werden auf dem Entwicklungsweg ergänzt.
 
 ### Risiken
-- Technik: Rendering noch nicht umgesetzt, Architektur wächst aktuell aus zentralen Dateien
-- Zeit: Scope kann schnell wachsen, wenn mehrere Systeme parallel starten
-- Content: Narrative/Art/Audio sind noch offen
+- Technik: Die Architektur wächst weiterhin aus zentralen Dateien und muss mit neuen Systemen modular gehalten werden.
+- Zeit: Scope kann schnell wachsen, wenn mehrere Systeme parallel starten.
+- Content: Narrative und Spielinhalte sind noch in Entwicklung; Hintergrundmusik ist noch nicht implementiert.
 
 ---
 
@@ -358,26 +358,27 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 ---
 
 ## 16. Geplante Features
-Diese Liste enthält Features, die in zukünftigen Entwicklungsphasen hinzugefügt werden sollen.
+Diese Liste enthält noch nicht implementierte Systeme. Bereits vorhandene Grundlagen wie benannte Spielstände, manuelle Savepoints, NPC-Dialogues und Monologe, grundlegender Nahkampf, Soundeffekte und der Map-Editor gelten nicht als zukünftige Features.
 
 ### Gameplay-Features
-- [ ] **Crafting-System**: Ressourcen sammeln, Werkzeuge herstellen, Ausrüstung verbessern
-- [ ] **Fortschritts-Savegame**: Automatische Speicherpunkte an strategischen Orten
+- [ ] **Gegner-KI und Spieler-Überleben**: Aktive Angriffe, Spielerschaden, HP, Tod und Respawn
+- [ ] **Checkpoint-System**: Automatische Speicher-/Respawn-Punkte und ein festzulegender Fortschrittsverlust bei Niederlage
+- [ ] **Crafting-System**: Ressourcen sammeln und Gegenstände oder Ausrüstung herstellen
 
 ### UI/UX-Features
-- [ ] **Inventar-System**: Gegenstände organisieren, Kategorien, Filter
-- [ ] **Quest-Log**: Aktive Quests verfolgen, Belohnungen anzeigen
-- [ ] **Skill-Tree**: Visuelle Darstellung von Fähigkeiten und deren Abhängigkeiten
+- [ ] **Inventar-System**: Gegenstände organisieren, Kategorien und Filter
+- [ ] **Quest-Log**: Aktive Quests verfolgen und Belohnungen anzeigen
+- [ ] **Skill-Tree und Progression**: Fähigkeiten, Level und Freischaltungen
 - [ ] **Tutorial-System**: Interaktive Einleitung für neue Spieler
 
 ### Technische Features
-- [ ] **Sound-System**: Hintergrundmusik, Soundeffekte, Sprachausgabe
-- [ ] **Dialogue-System**: Textbasierte Gespräche mit Optionen
-- [ ] **Cutscene-Engine**: Vorabgezeichnete Sequenzen für Story-Momente
+- [ ] **Dialogoptionen**: Verzweigte NPC-Gespräche und Auswirkungen auf den Spielverlauf
+- [ ] **Hintergrundmusik**: Musik-Wiedergabe und passende Steuerungs-/Einstellungsoptionen
+- [ ] **Skript- und Cutscene-System**: Datengetriebene Story-Abläufe und Sequenzen
 
 ### Content-Features
-- [ ] **Boss-Kämpfe**: Große Gegner am Ende jeder Region
-- [ ] **Side-Quests**: Nebenmissionen für zusätzliche Belohnungen
+- [ ] **Boss-Kämpfe**: Große Gegner mit eigenen Verhaltensmustern und Begegnungen
+- [ ] **Nebenquests**: Zusätzliche Missionen und Belohnungen
 
 ---
 
