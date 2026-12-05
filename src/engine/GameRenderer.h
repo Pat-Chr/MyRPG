@@ -134,6 +134,7 @@ inline const SpriteAnimation* GetNpcAnimation(const MapObject& object, const sf:
     const std::size_t idle = direction < 4 ? direction : 0;
     const std::size_t clip = object.hitRemaining > 0.0f && (*found->second)[NpcHitClip] ? NpcHitClip :
         (*found->second)[NpcStaticClip] ? NpcStaticClip :
+        object.npcAttacking && (*found->second)[NpcAttackClip + idle] ? NpcAttackClip + idle :
         object.npcMoving && (*found->second)[idle + 4] ? idle + 4 : idle;
     return &*(*found->second)[clip];
 }
@@ -280,8 +281,10 @@ inline void DrawSpriteShadow(sf::RenderTarget& target, const SpriteShadowData& d
 inline const SpriteShadowData* GetNpcShadowData(const MapObject& object, const SpriteAnimation& animation, const sf::Texture& texture)
 {
     static std::unordered_map<std::string, std::optional<SpriteShadowData>> cache;
+    const NpcAnimations* definition = GetNpcAnimations(object.spritePath);
+    const bool hit = object.hitRemaining > 0.0f && definition && (*definition)[NpcHitClip];
     const std::string key = object.spritePath + "#" + std::to_string(static_cast<int>(object.npcDirection)) +
-        "#" + animation.texturePath + "#" + (object.hitRemaining > 0.0f ? "hit" : object.npcMoving ? "walk" : "idle");
+        "#" + animation.texturePath + "#" + (hit ? "hit" : object.npcAttacking ? "attack" : object.npcMoving ? "walk" : "idle");
     auto found = cache.find(key);
     if (found == cache.end())
     {
@@ -393,8 +396,10 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
                 const NpcAnimations* definition = GetNpcAnimations(object.spritePath);
                 const bool hit = object.hitRemaining > 0.0f && definition && (*definition)[NpcHitClip];
                 const double elapsed = hit ? (std::max)(0.0,
-                    animation->frameDuration * static_cast<double>(animation->frames.size()) - object.hitRemaining) : object.npcAnimationTime;
-                frameIndex = hit ? (std::min)(static_cast<std::size_t>(elapsed / animation->frameDuration), animation->frames.size() - 1)
+                    animation->frameDuration * static_cast<double>(animation->frames.size()) - object.hitRemaining) :
+                    object.npcAttacking ? object.npcAttackElapsed : object.npcAnimationTime;
+                frameIndex = hit || object.npcAttacking
+                    ? (std::min)(static_cast<std::size_t>(elapsed / animation->frameDuration), animation->frames.size() - 1)
                     : GetAnimationFrameIndex(*animation, elapsed);
                 frame = animation->frames[frameIndex];
                 if (animation->texturePath != object.spritePath)

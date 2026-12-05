@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "AnimationLoader.h"
+#include "EnemyAI.h"
 #include "GameTypes.h"
 #include "MagicEffectRegistry.h"
 #include "MapLoader.h"
@@ -550,7 +551,8 @@ inline MapObject* InteractWithNpc(GameState& game)
     MapObject* closest = nullptr;
     for (MapObject& object : game.activeMap.objects)
     {
-        if (object.type != MapObjectType::Npc || !IsNpcAlive(object) || IsStationaryNpc(object)) continue;
+        if (object.type != MapObjectType::Npc || !IsNpcAlive(object) || IsStationaryNpc(object) ||
+            (object.enemy && !object.passive)) continue;
         const float dx = object.x - game.player.x, dy = object.y - game.player.y;
         const float distanceSquared = dx * dx + dy * dy;
         if (dx * facingX + dy * facingY <= 0.0f ||
@@ -747,7 +749,8 @@ inline void UpdateGame(GameState& game, float deltaTime)
     }
 
     for (MapObject& object : game.activeMap.objects)
-        if (object.type == MapObjectType::Npc) UpdateNpcWalking(game, object, deltaTime);
+        if (object.type == MapObjectType::Npc && !UpdateEnemyAI(game, object, deltaTime))
+            UpdateNpcWalking(game, object, deltaTime);
 
     if (game.player.attacking)
     {

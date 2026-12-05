@@ -109,6 +109,7 @@
     <ClInclude Include="src\engine\DamageNumbers.h" />
     <ClInclude Include="src\engine\DialogueBox.h" />
     <ClInclude Include="src\engine\DialogueLoader.h" />
+    <ClInclude Include="src\engine\EnemyAI.h" />
     <ClInclude Include="src\engine\GameEngine.h" />
     <ClInclude Include="src\engine\GameLoopSupport.h" />
     <ClInclude Include="src\engine\GameRenderer.h" />

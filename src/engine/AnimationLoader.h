@@ -232,11 +232,13 @@ inline bool LoadAnimationSetFromFile(const std::string& path, const std::array<s
 
 inline constexpr std::size_t NpcStaticClip = 8;
 inline constexpr std::size_t NpcHitClip = 9;
-using NpcAnimations = std::array<std::optional<SpriteAnimation>, 10>;
+inline constexpr std::size_t NpcAttackClip = 10;
+using NpcAnimations = std::array<std::optional<SpriteAnimation>, 14>;
 inline bool LoadNpcAnimationsFromFile(const std::string& path, NpcAnimations& animations)
 {
-	const std::array<std::string, 10> names{ "idle_down", "idle_up", "idle_left", "idle_right",
-		"walk_down", "walk_up", "walk_left", "walk_right", "static", "hit" };
+	const std::array<std::string, 14> names{ "idle_down", "idle_up", "idle_left", "idle_right",
+		"walk_down", "walk_up", "walk_left", "walk_right", "static", "hit",
+		"attack_down", "attack_up", "attack_left", "attack_right" };
 	NpcAnimations loaded;
 	if (!LoadAnimationSetFromFile(path, names, 0, loaded)) return false;
 	if (loaded[NpcStaticClip])

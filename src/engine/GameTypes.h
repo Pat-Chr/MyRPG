@@ -148,6 +148,9 @@ struct MapObject
 	bool npcMoving = false;
 	float npcWalkWait = 2.0f;
 	float npcTargetX = 0.0f, npcTargetY = 0.0f;
+	bool npcAggro = false;
+	bool npcAttacking = false;
+	float npcAttackElapsed = 0.0f;
 	int health = 100;
 	bool infiniteHealth = false;
 	bool passive = true;
