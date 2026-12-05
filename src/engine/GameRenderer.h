@@ -613,6 +613,7 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
 {
     // Clear the background with a dark green forest/rainforest tone.
     target.clear(sf::Color(22, 34, 26));
+    const sf::FloatRect windowViewport = target.getView().getViewport();
 
     static sf::RenderTexture heatScene;
     static sf::Vector2u attemptedHeatSize{};
@@ -631,8 +632,16 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         }
     }
     const bool renderHeat = heatRequested && heatSceneReady && sceneSize == attemptedHeatSize;
+    constexpr float cameraZoom = 4.0f / 3.0f;
+    sf::View worldView;
+    worldView.setSize({ static_cast<float>(viewport.width) / cameraZoom,
+                        static_cast<float>(viewport.height) / cameraZoom });
+    worldView.setCenter({ static_cast<float>(viewport.width) * 0.5f,
+                          static_cast<float>(viewport.height) * 0.5f });
+    worldView.setViewport(renderHeat ? sf::FloatRect{ { 0.0f, 0.0f }, { 1.0f, 1.0f } } : windowViewport);
     {
     sf::RenderTarget& sceneTarget = renderHeat ? static_cast<sf::RenderTarget&>(heatScene) : target;
+    sceneTarget.setView(worldView);
     sf::RenderTarget& target = sceneTarget;
     if (renderHeat)
     {
@@ -756,6 +765,13 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
                        game.player.y - game.cameraShake.offsetY,
                        static_cast<float>(viewport.width), static_cast<float>(viewport.height));
     }
+
+    sf::View screenView;
+    screenView.setSize({ static_cast<float>(viewport.width), static_cast<float>(viewport.height) });
+    screenView.setCenter({ static_cast<float>(viewport.width) * 0.5f,
+                           static_cast<float>(viewport.height) * 0.5f });
+    screenView.setViewport(windowViewport);
+    target.setView(screenView);
 
     const sf::Vector2f worldZero = WorldToScreen(0.0f, 0.0f, game, viewport);
     const sf::Vector2f worldOrigin{ -worldZero.x, -worldZero.y };

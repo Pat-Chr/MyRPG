@@ -236,6 +236,7 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 ### Ziel-Performance
 - FPS-Limit: Standardmäßig unbegrenzt; im Menü sind 60, 120 und 200 FPS wählbar. Bei aktiviertem VSync ist das Software-Limit ausgesetzt und die Bildrate richtet sich nach der Synchronisierung.
 - Auflösung: Fenster und logische Basisauflösung starten mit 1280×960 (4:3); beim Ändern der Fenstergröße bleibt das Seitenverhältnis durch Letterboxing erhalten.
+- Kameradistanz: Die Spielwelt wird mit dem Faktor 4:3 (etwa ein Drittel näher) gegenüber der bisherigen Ansicht dargestellt. HUD und Letterboxing bleiben davon unberührt.
 - Hardware-Minimum: Aktueller Windows-PC mit einfacher Grafikkarte
 
 ### Speicher-/Ladeverhalten

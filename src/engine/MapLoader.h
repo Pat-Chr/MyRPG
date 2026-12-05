@@ -173,8 +173,8 @@ inline float SnapToGrid(float value, float gridSize)
 /**
  * @brief Loads a map from text format (see DesignDocument.md).
  *
- * A MAP ID is required. Unreadable OBJECT and TRIGGER entries are skipped;
- * invalid WEATHER, glow, or spawn values abort loading.
+ * A MAP ID is required. Invalid OBJECT, TRIGGER, WEATHER, glow, or spawn entries abort loading.
+ * Unknown options and object types are reported instead of silently losing map data.
  * Spawn coordinates must be specified as a pair.
  *
  * @param filePath Path to the map file.
@@ -295,6 +295,12 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 			}
 			if (!lineStream.fail()) // Parse only when every value was read successfully.
 			{
+				if (type != "ground" && type != "untergrund" && type != "wall" &&
+					type != "npc" && type != "scenery")
+				{
+					std::cerr << filePath << ':' << lineNumber << ": Invalid OBJECT type: " << type << '\n';
+					return false;
+				}
 				object.type = ParseMapObjectType(type);
 				
 				// Snap ground objects and scenery to the 64-pixel grid.
@@ -355,8 +361,13 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 						char comma1 = 0, comma2 = 0, comma3 = 0;
 						std::istringstream tileStream(token.substr(5));
 						tileStream >> object.tileX >> comma1 >> object.tileY >> comma2 >> object.tileWidth >> comma3 >> object.tileHeight;
-						object.hasTile = !tileStream.fail() && comma1 == ',' && comma2 == ',' && comma3 == ',' &&
+						object.hasTile = !tileStream.fail() && tileStream.eof() && comma1 == ',' && comma2 == ',' && comma3 == ',' &&
 							object.tileX >= 0 && object.tileY >= 0 && object.tileWidth > 0 && object.tileHeight > 0;
+						if (!object.hasTile)
+						{
+							std::cerr << filePath << ':' << lineNumber << ": Invalid OBJECT tile: " << token << '\n';
+							return false;
+						}
 					}
 					else if (token.starts_with("name="))
 					{
@@ -387,8 +398,18 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 						}
 						hasWalkingCells = true;
 					}
+					else
+					{
+						std::cerr << filePath << ':' << lineNumber << ": Unknown OBJECT option: " << token << '\n';
+						return false;
+					}
 				}
 				loadedMap.objects.push_back(object);
+			}
+			else
+			{
+				std::cerr << filePath << ':' << lineNumber << ": Invalid OBJECT directive" << '\n';
+				return false;
 			}
 
 			continue;
@@ -434,6 +455,11 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 						}
 						hasSpawnY = true;
 					}
+					else
+					{
+						std::cerr << filePath << ':' << lineNumber << ": Unknown TRIGGER option: " << token << '\n';
+						return false;
+					}
 				}
 				if (hasSpawnX != hasSpawnY)
 				{
@@ -442,6 +468,11 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 				}
 
 				loadedMap.triggers.push_back(trigger);
+			}
+			else
+			{
+				std::cerr << filePath << ':' << lineNumber << ": Invalid TRIGGER directive" << '\n';
+				return false;
 			}
 		}
 	}

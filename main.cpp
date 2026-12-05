@@ -19,6 +19,7 @@
 #include "src/engine/DialogueBox.h"
 #include "src/engine/DialogueLoader.h"
 #include "src/engine/GameEngine.h"
+#include "src/engine/GameLoopSupport.h"
 #include "src/engine/GameRenderer.h"
 #include "src/engine/MainMenu.h"
 #include "src/engine/PauseMenu.h"
@@ -28,35 +29,6 @@
 #ifdef MYRPG_MAP_EDITOR
 #include "src/editor/MapEditor.h"
 #endif
-
-// Calculates the normalized viewport while preserving the base aspect ratio.
-// Unused space outside the viewport is filled with black letterbox bars.
-sf::FloatRect ComputeLetterboxViewport(sf::Vector2u windowSize, sf::Vector2u baseResolution)
-{
-    if (windowSize.x == 0u || windowSize.y == 0u || baseResolution.x == 0u || baseResolution.y == 0u)
-    {
-        return { { 0.0f, 0.0f }, { 1.0f, 1.0f } };
-    }
-
-    const float windowRatio = static_cast<float>(windowSize.x) / static_cast<float>(windowSize.y);
-    const float baseRatio = static_cast<float>(baseResolution.x) / static_cast<float>(baseResolution.y);
-
-    if (windowRatio > baseRatio)
-    {
-        const float width = baseRatio / windowRatio;
-        const float left = (1.0f - width) * 0.5f;
-        return { { left, 0.0f }, { width, 1.0f } };
-    }
-
-    if (windowRatio < baseRatio)
-    {
-        const float height = windowRatio / baseRatio;
-        const float top = (1.0f - height) * 0.5f;
-        return { { 0.0f, top }, { 1.0f, height } };
-    }
-
-    return { { 0.0f, 0.0f }, { 1.0f, 1.0f } };
-}
 
 int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                       _In_opt_ HINSTANCE hPrevInstance,
@@ -515,11 +487,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             }
             else if (const auto* resized = event->getIf<sf::Event::Resized>())
             {
-                sf::View view;
-                view.setSize({ static_cast<float>(baseResolution.x), static_cast<float>(baseResolution.y) });
-                view.setCenter({ static_cast<float>(baseResolution.x) * 0.5f, static_cast<float>(baseResolution.y) * 0.5f });
-                view.setViewport(ComputeLetterboxViewport(resized->size, baseResolution));
-                window.setView(view);
+                window.setView(GameLoopSupport::CreateLetterboxView(resized->size, baseResolution));
             }
             else if (nightFadeActive)
             {
@@ -746,7 +714,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // Delta time makes the simulation independent of frame rate. Since the same clock
         // is restarted after dialogues and error messages, no time jumps occur afterward.
-        const float deltaTime = frameClock.restart().asSeconds();
+        const float deltaTime = GameLoopSupport::ClampFrameDelta(frameClock.restart().asSeconds());
         const float fps = deltaTime > 0.0f ? (1.0f / deltaTime) : 0.0f;
         if (nightFadeActive && window.hasFocus())
         {
@@ -800,11 +768,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // The logical view remains constant; only its normalized window area changes.
         // This keeps the game world, mouse coordinates, and UI at the same base resolution.
-        sf::View letterboxView;
-        letterboxView.setSize({ static_cast<float>(baseResolution.x), static_cast<float>(baseResolution.y) });
-        letterboxView.setCenter({ static_cast<float>(baseResolution.x) * 0.5f, static_cast<float>(baseResolution.y) * 0.5f });
-        letterboxView.setViewport(ComputeLetterboxViewport(windowSize, baseResolution));
-        window.setView(letterboxView);
+        window.setView(GameLoopSupport::CreateLetterboxView(windowSize, baseResolution));
 
         // Each frame renders either the main menu or the game world. Menus and dialogues
         // overlay the game image; simulation was paused above while they were active.
