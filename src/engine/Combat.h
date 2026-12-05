@@ -30,7 +30,7 @@ inline void ApplyNpcAssetDefaults(MapObject& npc)
 		npc.passive = true;
 		npc.enemy = true;
 	}
-	else if (npc.type == MapObjectType::Npc && std::filesystem::path(npc.spritePath).stem() == "wildschwein-bandit_sheet")
+	else if (npc.type == MapObjectType::Npc && std::filesystem::path(npc.spritePath).stem() == "enemy_bandit_1")
 	{
 		npc.passive = false;
 		npc.enemy = true;

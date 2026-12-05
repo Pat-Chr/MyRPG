@@ -670,7 +670,7 @@ OBJECT rock_044 scenery -896 -640 Assets/Sprites/Environment/Forest/forest_rock.
 OBJECT bush_074 scenery -768 -640 Assets/Sprites/Environment/Forest/forest_bush.png solid=1
 OBJECT bush_075 scenery -832 -640 Assets/Sprites/Environment/Forest/forest_bush.png solid=1
 
-OBJECT forest_bandit_1 npc 32 -480 Assets/Sprites/Characters/wildschwein-bandit_sheet.png solid=1 name=Wildschwein-Bandit health=100 infinite_health=0 passive=0 enemy=1 savepoint=0 walking_area=1 walk_cells=-1,-9;0,-9;1,-9;-1,-8;0,-8;1,-8;-1,-7;0,-7;1,-7
+OBJECT forest_bandit_1 npc 32 -480 Assets/Sprites/Characters/enemy_bandit_1.png solid=1 name=Wildschwein-Bandit health=100 infinite_health=0 passive=0 enemy=1 savepoint=0 walking_area=1 walk_cells=-1,-9;0,-9;1,-9;-1,-8;0,-8;1,-8;-1,-7;0,-7;1,-7
 
 TRIGGER Zurck_Geheimpfad -220 -1248 180 38 Load_Town1 spawn_x=1760.61523 spawn_y=211.12207
 TRIGGER forest_clearing -540 -360 260 220 Trigger_ForestClearing
