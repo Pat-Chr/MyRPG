@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
+#include <utility>
 
 #include "Combat.h"
 #include "GameTypes.h"
@@ -9,8 +11,76 @@
 inline bool IsNpcPositionBlocked(const GameState& game, const MapObject& npc, float x, float y);
 
 inline constexpr float EnemyDetectionRadius = 240.0f;
+inline constexpr float EnemyProximityRadius = EnemyDetectionRadius * 0.25f;
+inline constexpr float EnemyVisionHalfAngle = 50.0f * std::numbers::pi_v<float> / 180.0f;
 inline constexpr float EnemyAttackRange = 40.0f;
 inline constexpr float EnemyChaseSpeed = 180.0f;
+
+inline bool IsActiveEnemy(const MapObject& npc)
+{
+	return npc.type == MapObjectType::Npc && npc.enemy && !npc.passive && IsNpcAlive(npc) && !IsStationaryNpc(npc);
+}
+
+inline std::pair<float, float> EnemyFacingVector(PlayerDirection direction)
+{
+	switch (CardinalPlayerDirection(direction))
+	{
+	case PlayerDirection::Up: return { 0.0f, -1.0f };
+	case PlayerDirection::Left: return { -1.0f, 0.0f };
+	case PlayerDirection::Right: return { 1.0f, 0.0f };
+	default: return { 0.0f, 1.0f };
+	}
+}
+
+struct WallSightHit
+{
+	bool blocked = false;
+	double fraction = 1.0;
+};
+
+// A wall blocks even when the sight segment touches its edge or a corner.
+inline WallSightHit TraceWallSight(const std::vector<WalkingCell>& walls, double x, double y, double dx, double dy)
+{
+	WallSightHit result;
+	const double endX = x + dx, endY = y + dy;
+	for (const WalkingCell& cell : walls)
+	{
+		const double left = static_cast<double>(cell.x) * WallCellSize;
+		const double top = static_cast<double>(cell.y) * WallCellSize;
+		const double right = left + WallCellSize, bottom = top + WallCellSize;
+		if ((std::max)(x, endX) < left || (std::min)(x, endX) > right ||
+			(std::max)(y, endY) < top || (std::min)(y, endY) > bottom) continue;
+		double entry = 0.0, exit = result.fraction;
+		const auto clip = [&](double origin, double direction, double low, double high)
+		{
+			if (direction == 0.0) return origin >= low && origin <= high;
+			double first = (low - origin) / direction, last = (high - origin) / direction;
+			if (first > last) std::swap(first, last);
+			entry = (std::max)(entry, first);
+			exit = (std::min)(exit, last);
+			return entry <= exit;
+		};
+		if (clip(x, dx, left, right) && clip(y, dy, top, bottom))
+		{
+			result.blocked = true;
+			result.fraction = entry;
+		}
+	}
+	return result;
+}
+
+inline bool IsPlayerInEnemyVision(const Player& player, const MapObject& npc, const MapData& map)
+{
+	const float dx = player.x - npc.x, dy = player.y - npc.y;
+	const float distance = std::hypot(dx, dy);
+	if (distance > EnemyDetectionRadius) return false;
+	if (distance > EnemyProximityRadius)
+	{
+		const auto [forwardX, forwardY] = EnemyFacingVector(npc.npcDirection);
+		if (dx * forwardX + dy * forwardY < distance * std::cos(EnemyVisionHalfAngle)) return false;
+	}
+	return !TraceWallSight(map.wallCells, npc.x, npc.y, dx, dy).blocked;
+}
 
 inline void SetEnemyMoving(MapObject& npc, bool moving)
 {
@@ -21,7 +91,7 @@ inline void SetEnemyMoving(MapObject& npc, bool moving)
 // Returns true while pursuing or attacking, overriding the ordinary walking area.
 inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 {
-	if (!npc.enemy || npc.passive || !IsNpcAlive(npc) || IsStationaryNpc(npc))
+	if (!IsActiveEnemy(npc))
 	{
 		npc.npcAggro = false;
 		npc.npcAttacking = false;
@@ -30,7 +100,7 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	}
 	const float dx = game.player.x - npc.x, dy = game.player.y - npc.y;
 	const float distance = std::hypot(dx, dy);
-	if (!npc.npcAggro && distance > EnemyDetectionRadius) return false;
+	if (!npc.npcAggro && !IsPlayerInEnemyVision(game.player, npc, game.activeMap)) return false;
 	npc.npcAggro = true;
 	if (deltaTime <= 0.0f) return true;
 
