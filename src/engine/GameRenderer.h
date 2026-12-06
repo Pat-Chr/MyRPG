@@ -21,6 +21,7 @@
 #include "AnimationLoader.h"
 #include "Combat.h"
 #include "DamageNumberRenderer.h"
+#include "EnemyAI.h"
 #include "GameTypes.h"
 #include "MagicRenderer.h"
 #include "WeatherRenderer.h"
@@ -134,6 +135,7 @@ inline const SpriteAnimation* GetNpcAnimation(const MapObject& object, const sf:
     const std::size_t idle = direction < 4 ? direction : 0;
     const std::size_t clip = object.hitRemaining > 0.0f && (*found->second)[NpcHitClip] ? NpcHitClip :
         (*found->second)[NpcStaticClip] ? NpcStaticClip :
+        object.npcAttacking && (*found->second)[NpcAttackClip + idle] ? NpcAttackClip + idle :
         object.npcMoving && (*found->second)[idle + 4] ? idle + 4 : idle;
     return &*(*found->second)[clip];
 }
@@ -280,8 +282,10 @@ inline void DrawSpriteShadow(sf::RenderTarget& target, const SpriteShadowData& d
 inline const SpriteShadowData* GetNpcShadowData(const MapObject& object, const SpriteAnimation& animation, const sf::Texture& texture)
 {
     static std::unordered_map<std::string, std::optional<SpriteShadowData>> cache;
+    const NpcAnimations* definition = GetNpcAnimations(object.spritePath);
+    const bool hit = object.hitRemaining > 0.0f && definition && (*definition)[NpcHitClip];
     const std::string key = object.spritePath + "#" + std::to_string(static_cast<int>(object.npcDirection)) +
-        "#" + animation.texturePath + "#" + (object.hitRemaining > 0.0f ? "hit" : object.npcMoving ? "walk" : "idle");
+        "#" + animation.texturePath + "#" + (hit ? "hit" : object.npcAttacking ? "attack" : object.npcMoving ? "walk" : "idle");
     auto found = cache.find(key);
     if (found == cache.end())
     {
@@ -393,8 +397,10 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
                 const NpcAnimations* definition = GetNpcAnimations(object.spritePath);
                 const bool hit = object.hitRemaining > 0.0f && definition && (*definition)[NpcHitClip];
                 const double elapsed = hit ? (std::max)(0.0,
-                    animation->frameDuration * static_cast<double>(animation->frames.size()) - object.hitRemaining) : object.npcAnimationTime;
-                frameIndex = hit ? (std::min)(static_cast<std::size_t>(elapsed / animation->frameDuration), animation->frames.size() - 1)
+                    animation->frameDuration * static_cast<double>(animation->frames.size()) - object.hitRemaining) :
+                    object.npcAttacking ? object.npcAttackElapsed : object.npcAnimationTime;
+                frameIndex = hit || object.npcAttacking
+                    ? (std::min)(static_cast<std::size_t>(elapsed / animation->frameDuration), animation->frames.size() - 1)
                     : GetAnimationFrameIndex(*animation, elapsed);
                 frame = animation->frames[frameIndex];
                 if (animation->texturePath != object.spritePath)
@@ -585,6 +591,65 @@ inline void RenderTriggerDebug(sf::RenderTarget& target, const Viewport& viewpor
 
         target.draw(area);
     }
+}
+#endif
+
+#ifdef _DEBUG
+// Sample wall corners on both sides so the visible polygon follows occlusion boundaries.
+inline void RenderEnemyVisionArea(sf::RenderTarget& target, const sf::Vector2f& origin,
+                                  const MapObject& enemy, const std::vector<WalkingCell>& walls,
+                                  float radius, double centerAngle, double halfAngle,
+                                  const sf::Color& fillColor, const sf::Color& outlineColor)
+{
+    constexpr int arcSegments = 64;
+    constexpr double cornerOffset = 0.00001;
+    constexpr double pi = std::numbers::pi_v<double>;
+    std::vector<double> angles;
+    for (int i = 0; i <= arcSegments; ++i)
+        angles.push_back(-halfAngle + 2.0 * halfAngle * i / arcSegments);
+    for (const WalkingCell& cell : walls)
+    {
+        const double left = static_cast<double>(cell.x) * WallCellSize;
+        const double top = static_cast<double>(cell.y) * WallCellSize;
+        for (int corner = 0; corner < 4; ++corner)
+        {
+            const double x = left + (corner % 2) * WallCellSize - enemy.x;
+            const double y = top + (corner / 2) * WallCellSize - enemy.y;
+            const double angle = std::remainder(std::atan2(y, x) - centerAngle, 2.0 * pi);
+            for (double offset : { -cornerOffset, 0.0, cornerOffset })
+            {
+                const double sample = std::remainder(angle + offset, 2.0 * pi);
+                if (sample >= -halfAngle && sample <= halfAngle) angles.push_back(sample);
+            }
+        }
+    }
+    std::sort(angles.begin(), angles.end());
+    sf::VertexArray area(sf::PrimitiveType::Triangles);
+    sf::VertexArray outline(sf::PrimitiveType::LineStrip);
+    const bool fullCircle = halfAngle == pi;
+    if (!fullCircle) outline.append(sf::Vertex(origin, outlineColor));
+    sf::Vector2f previous;
+    bool first = true;
+    for (double angle : angles)
+    {
+        const double dx = radius * std::cos(centerAngle + angle);
+        const double dy = radius * std::sin(centerAngle + angle);
+        const WallSightHit hit = TraceWallSight(walls, enemy.x, enemy.y, dx, dy);
+        const sf::Vector2f point = origin + sf::Vector2f{
+            static_cast<float>(dx * hit.fraction), static_cast<float>(dy * hit.fraction) };
+        if (!first)
+        {
+            area.append(sf::Vertex(origin, fillColor));
+            area.append(sf::Vertex(previous, fillColor));
+            area.append(sf::Vertex(point, fillColor));
+        }
+        outline.append(sf::Vertex(point, outlineColor));
+        previous = point;
+        first = false;
+    }
+    if (!fullCircle) outline.append(sf::Vertex(origin, outlineColor));
+    target.draw(area);
+    target.draw(outline);
 }
 #endif
 
@@ -791,6 +856,30 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         static_cast<float>(viewport.width), static_cast<float>(viewport.height));
 
 #ifdef _DEBUG
+    sf::View debugWorldView = worldView;
+    debugWorldView.setViewport(windowViewport);
+    target.setView(debugWorldView);
+
+    for (const MapObject& object : game.activeMap.objects)
+    {
+        if (!IsActiveEnemy(object)) continue;
+        const sf::Vector2f origin = WorldToScreen(object.x, object.y, game, viewport);
+        const auto [forwardX, forwardY] = EnemyFacingVector(object.npcDirection);
+        std::vector<WalkingCell> nearbyWalls;
+        for (const WalkingCell& cell : game.activeMap.wallCells)
+        {
+            const double left = static_cast<double>(cell.x) * WallCellSize;
+            const double top = static_cast<double>(cell.y) * WallCellSize;
+            if (left <= object.x + EnemyDetectionRadius && left + WallCellSize >= object.x - EnemyDetectionRadius &&
+                top <= object.y + EnemyDetectionRadius && top + WallCellSize >= object.y - EnemyDetectionRadius)
+                nearbyWalls.push_back(cell);
+        }
+        RenderEnemyVisionArea(target, origin, object, nearbyWalls, EnemyDetectionRadius,
+            std::atan2(forwardY, forwardX), EnemyVisionHalfAngle, sf::Color(255, 190, 60, 35), sf::Color(255, 190, 60, 190));
+        RenderEnemyVisionArea(target, origin, object, nearbyWalls, EnemyProximityRadius,
+            0.0, std::numbers::pi_v<double>, sf::Color(255, 120, 60, 35), sf::Color(255, 120, 60, 190));
+    }
+
     constexpr float side = Player::hitboxSize;
     sf::RectangleShape hitbox({ side, side });
     hitbox.setOrigin({ side * 0.5f, side * 0.5f });
@@ -807,6 +896,7 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         hitbox.setOutlineColor(object.solid ? sf::Color(255, 170, 90) : sf::Color(150, 150, 150));
         target.draw(hitbox);
     }
+    target.setView(screenView);
 
     constexpr bool showDebug = true;
 #else

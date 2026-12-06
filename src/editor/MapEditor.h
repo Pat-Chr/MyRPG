@@ -1694,7 +1694,7 @@ private:
 				if (y >= 435.0f && y < 465.0f)
 					return "Der NPC kann nicht besiegt werden und behaelt seine Gesundheit dauerhaft.";
 				if (y >= 465.0f && y < 495.0f)
-					return "Ein passiver NPC greift nicht an. Das Flag aktiviert allein noch keine Angriffs-KI.";
+					return "Passive NPCs greifen nicht an. Nicht-passive Gegner verfolgen den Spieler und nutzen vorhandene Angriffsanimationen; noch ohne Spielerschaden.";
 				if (y >= 495.0f && y < 525.0f)
 					return "Markiert den NPC als Gegner, der von Spielerangriffen getroffen werden kann.";
 				if (y >= 525.0f && y < 555.0f)
