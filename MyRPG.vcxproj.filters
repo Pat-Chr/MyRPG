@@ -980,5 +980,6 @@
     <None Include="Assets\Shaders\Combat\damage_numbers.vert" />
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Weather\snow.frag" />
+    <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
   </ItemGroup>
 </Project>

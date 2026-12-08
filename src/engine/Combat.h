@@ -68,6 +68,10 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 		return false;
 	}
 	if (npc.type != MapObjectType::Npc || !npc.enemy || !IsNpcAlive(npc)) return false;
+	npc.attackStunRemaining = MapObject::attackStunDuration;
+	npc.hitFlashRemaining = MapObject::hitFlashDuration;
+	npc.npcAttacking = false;
+	npc.npcAttackElapsed = 0.0f;
 	if (damage > 0)
 	{
 		if (!npc.infiniteHealth) npc.health = (std::max)(0, npc.health - damage);
@@ -109,8 +113,7 @@ inline void ApplyPlayerHit(GameState& game, int damage, PlayerDirection directio
 	game.player.hitDirection = direction;
 	game.player.hitBlocked = blocked;
 	game.player.hitRemaining = Player::hitDuration;
-	game.player.attacking = false;
-	game.player.moving = false;
+	game.player.hitFlashRemaining = Player::hitFlashDuration;
 }
 
 // Scales base attack damage by current stamina, returning zero at or below ten percent.
@@ -135,6 +138,20 @@ inline void ApplyPlayerAttackDamage(GameState& game)
 	for (MapObject& npc : game.activeMap.objects)
 		if (IsNpcInPlayerAttackRange(game.player, npc) && ApplyNpcDamage(game, npc, game.player.currentAttackDamage))
 		{
+			if (game.player.currentAttackFullPower && IsNpcAlive(npc))
+			{
+				npc.knockbackRemaining = MapObject::knockbackDuration;
+				npc.knockbackX = 0.0f;
+				npc.knockbackY = 0.0f;
+				switch (CardinalPlayerDirection(game.player.direction))
+				{
+				case PlayerDirection::Up: npc.knockbackY = -1.0f; break;
+				case PlayerDirection::Down: npc.knockbackY = 1.0f; break;
+				case PlayerDirection::Left: npc.knockbackX = -1.0f; break;
+				case PlayerDirection::Right: npc.knockbackX = 1.0f; break;
+				default: break;
+				}
+			}
 #ifdef _DEBUG
 			std::printf("[Combat] NPC '%s' received %d damage; health: %s\n", npc.id.c_str(),
 				npc.lastDamage, npc.infiniteHealth ? "infinite" : std::to_string(npc.health).c_str());

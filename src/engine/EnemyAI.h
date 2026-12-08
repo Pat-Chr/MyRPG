@@ -18,6 +18,8 @@ inline constexpr float EnemyAttackRange = 40.0f;
 inline constexpr float EnemyAttackRangeTolerance = 0.001f;
 inline constexpr float EnemyChaseSpeed = 180.0f;
 inline constexpr float EnemyAggroDuration = 10.0f;
+inline constexpr float EnemyDetectionDelay = 1.0f;
+inline constexpr float EnemyImmediateMarkerDuration = 0.5f;
 inline constexpr float EnemyReturnSpeed = 90.0f;
 inline constexpr int EnemyAttackDamage = 10;
 
@@ -148,6 +150,8 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	{
 		npc.npcAggro = false;
 		npc.npcAggroElapsed = 0.0f;
+		npc.npcDetectionRemaining = 0.0f;
+		npc.npcDetectionMarkerRemaining = 0.0f;
 		npc.npcReturning = false;
 		npc.npcReturnPath.clear();
 		npc.npcAttacking = false;
@@ -163,7 +167,35 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	const float distance = std::hypot(dx, dy);
 	if (!npc.npcAggro)
 	{
-		if (!IsPlayerInEnemyVision(game.player, npc, game.activeMap)) return false;
+		if (!IsPlayerInEnemyVision(game.player, npc, game.activeMap))
+		{
+			if (npc.npcDetectionRemaining > 0.0f)
+			{
+				npc.npcDetectionRemaining = 0.0f;
+				npc.npcWalkWait = 2.0f;
+				return true;
+			}
+			return false;
+		}
+		if (deltaTime <= 0.0f) return true;
+		if (distance <= EnemyProximityRadius)
+		{
+			npc.npcDetectionRemaining = 0.0f;
+			npc.npcDetectionMarkerRemaining = EnemyImmediateMarkerDuration;
+		}
+		else
+		{
+			if (npc.npcDetectionRemaining <= 0.0f)
+			{
+				npc.npcDetectionRemaining = EnemyDetectionDelay;
+				SetEnemyMoving(npc, false);
+				return true;
+			}
+			const float warningTime = (std::min)(deltaTime, npc.npcDetectionRemaining);
+			npc.npcDetectionRemaining -= warningTime;
+			deltaTime -= warningTime;
+			if (npc.npcDetectionRemaining > 0.0f) return true;
+		}
 		npc.npcAggro = true;
 		npc.npcAggroElapsed = 0.0f;
 		npc.npcReturnPath.clear();
@@ -200,6 +232,7 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 				static std::mt19937 random(std::random_device{}());
 				const bool playerBlocked = std::bernoulli_distribution(Player::blockChance)(random);
 				ApplyPlayerHit(game, EnemyAttackDamage, npc.npcDirection, playerBlocked);
+				++game.enemyHits;
 			}
 		}
 		if (npc.npcAttackElapsed < duration) return true;
@@ -220,12 +253,11 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	{
 		SetEnemyMoving(npc, false);
 		const bool blocked = IsEnemyMeleePathBlocked(game, npc, dx, dy, distance);
-		if (!blocked && animations && (*animations)[NpcAttackClip + static_cast<std::size_t>(direction)])
+		if (npc.attackStunRemaining <= 0.0f && !blocked && animations && (*animations)[NpcAttackClip + static_cast<std::size_t>(direction)])
 		{
 			npc.npcAttacking = true;
 			npc.npcAttackElapsed = 0.0f;
 			npc.npcAnimationTime = 0.0;
-			++game.enemyAttackStarts;
 		}
 		return true;
 	}

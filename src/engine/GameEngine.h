@@ -107,6 +107,7 @@ inline void BeginMapTransition(GameState& game,
 #endif
     game.player.attacking = false;
     game.player.hitRemaining = 0.0f;
+    game.player.hitFlashRemaining = 0.0f;
     game.mapTransition.phase = MapTransitionPhase::FadeOut;
     game.mapTransition.timer = 0.0f;
     game.mapTransition.targetMapPath = std::move(targetMapPath);
@@ -330,6 +331,7 @@ inline void InitializeGameState(GameState& game)
     game.player.attacking = false;
     game.player.attackElapsed = 0.0f;
     game.player.hitRemaining = 0.0f;
+    game.player.hitFlashRemaining = 0.0f;
     game.player.blockNoticeRemaining = 0.0f;
     game.lastTriggeredEvent.clear();
     game.pendingMonologue.clear();
@@ -683,10 +685,33 @@ inline void UpdateNpcWalking(GameState& game, MapObject& npc, float deltaTime)
     }
 }
 
+// Moves a hit NPC without crossing collision boundaries and preserves its return route.
+inline float UpdateNpcKnockback(GameState& game, MapObject& npc, float deltaTime)
+{
+    const float elapsed = (std::min)(npc.knockbackRemaining, (std::max)(0.0f, deltaTime));
+    if (elapsed <= 0.0f) return 0.0f;
+    const float distance = MapObject::knockbackDistance * elapsed / MapObject::knockbackDuration;
+    const int steps = (std::max)(1, static_cast<int>(std::ceil(distance)));
+    const float stepX = npc.knockbackX * distance / steps, stepY = npc.knockbackY * distance / steps;
+    for (int i = 0; i < steps; ++i)
+    {
+        if (IsNpcPositionBlocked(game, npc, npc.x + stepX, npc.y + stepY))
+        {
+            npc.knockbackRemaining = 0.0f;
+            return elapsed;
+        }
+        if (npc.npcAggro || npc.npcReturning) npc.npcReturnPath.emplace_back(npc.x, npc.y);
+        npc.x += stepX;
+        npc.y += stepY;
+    }
+    npc.knockbackRemaining = (std::max)(0.0f, npc.knockbackRemaining - elapsed);
+    return elapsed;
+}
+
 // Starts an attack only when gameplay is active and a directional attack clip is available.
 inline void StartPlayerAttack(GameState& game)
 {
-    if (IsMapTransitionActive(game) || game.player.attacking || game.player.hitRemaining > 0.0f ||
+    if (IsMapTransitionActive(game) || game.player.attacking ||
         !game.pendingMonologue.empty() || game.monologueOriginalDirection) return;
     const PlayerDirection direction = CardinalPlayerDirection(game.player.direction);
     const auto& animation = GetPlayerAnimations()[12 + static_cast<std::size_t>(direction)];
@@ -694,6 +719,7 @@ inline void StartPlayerAttack(GameState& game)
     game.player.direction = direction;
     game.player.moving = false;
     game.player.currentAttackDamage = CalculatePlayerAttackDamage(game.player);
+    game.player.currentAttackFullPower = game.player.stamina >= Player::maxStamina && game.player.attackDamage > 0;
     game.player.stamina = 0.0f;
     game.player.sprintExhausted = true;
     game.player.attacking = true;
@@ -723,7 +749,7 @@ inline void UpdatePlayerStamina(Player& player, float deltaTime, bool sprinting)
 // Effects continue during map transitions; movement and trigger checks are paused.
 inline void UpdateGame(GameState& game, float deltaTime)
 {
-    game.enemyAttackStarts = 0;
+    game.enemyHits = 0;
     if (!game.pendingMonologue.empty() || game.monologueOriginalDirection) return;
     if (!game.input.sprint) game.player.sprintExhausted = false;
     UpdateMagicEffects(game.magicEffects, deltaTime);
@@ -755,17 +781,17 @@ inline void UpdateGame(GameState& game, float deltaTime)
         return;
     }
 
-    const float hitTimeAtFrameStart = game.player.hitRemaining;
-    game.player.hitRemaining = (std::max)(0.0f, hitTimeAtFrameStart - deltaTime);
+    game.player.hitRemaining = (std::max)(0.0f, game.player.hitRemaining - deltaTime);
+    game.player.hitFlashRemaining = (std::max)(0.0f, game.player.hitFlashRemaining - deltaTime);
     for (MapObject& object : game.activeMap.objects)
-        if (object.type == MapObjectType::Npc && !UpdateEnemyAI(game, object, deltaTime))
-            UpdateNpcWalking(game, object, deltaTime);
-
-    if (game.player.hitRemaining > 0.0f)
     {
-        game.player.moving = false;
-        UpdatePlayerStamina(game.player, deltaTime, false);
-        return;
+        if (object.type != MapObjectType::Npc || !IsNpcAlive(object)) continue;
+        object.attackStunRemaining = (std::max)(0.0f, object.attackStunRemaining - deltaTime);
+        object.hitFlashRemaining = (std::max)(0.0f, object.hitFlashRemaining - deltaTime);
+        object.npcDetectionMarkerRemaining = (std::max)(0.0f, object.npcDetectionMarkerRemaining - deltaTime);
+        const float knockbackTime = object.knockbackRemaining > 0.0f ? UpdateNpcKnockback(game, object, deltaTime) : 0.0f;
+        const float aiTime = (std::max)(0.0f, deltaTime - knockbackTime);
+        if (!UpdateEnemyAI(game, object, aiTime)) UpdateNpcWalking(game, object, aiTime);
     }
 
     if (game.player.attacking)
@@ -780,13 +806,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
         return;
     }
 
-    const float movementDelta = (std::max)(0.0f, deltaTime - hitTimeAtFrameStart);
-    if (hitTimeAtFrameStart > 0.0f)
-    {
-        game.player.moving = false;
-        UpdatePlayerStamina(game.player, (std::min)(deltaTime, hitTimeAtFrameStart), false);
-        if (movementDelta == 0.0f) return;
-    }
+    const float movementDelta = (std::max)(0.0f, deltaTime);
     float moveX = 0.0f;
     float moveY = 0.0f;
 

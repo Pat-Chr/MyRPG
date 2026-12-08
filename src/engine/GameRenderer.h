@@ -370,6 +370,42 @@ inline void RenderDefaultGround(sf::RenderTarget& target, const Viewport& viewpo
     }
 }
 
+inline sf::Shader* GetNpcHitFlashShader()
+{
+    static std::optional<sf::Shader> shader = []() -> std::optional<sf::Shader>
+    {
+        if (!sf::Shader::isAvailable())
+        {
+            std::fprintf(stderr, "NPC hit flash shaders are not available.\n");
+            return std::nullopt;
+        }
+        std::optional<sf::Shader> loaded(std::in_place);
+        if (!loaded->loadFromFile("Assets/Shaders/Combat/npc_hit_flash.frag", sf::Shader::Type::Fragment))
+        {
+            std::fprintf(stderr, "Failed to load NPC hit flash shader.\n");
+            return std::nullopt;
+        }
+        loaded->setUniform("texture", sf::Shader::CurrentTexture);
+        return loaded;
+    }();
+    return shader ? &*shader : nullptr;
+}
+
+inline void DrawSpriteWithHitFlash(sf::RenderTarget& target, const sf::Sprite& sprite, float remaining, float duration)
+{
+    if (remaining > 0.0f)
+    {
+        sf::Shader* shader = GetNpcHitFlashShader();
+        if (shader)
+        {
+            shader->setUniform("flash", remaining / duration);
+            target.draw(sprite, shader);
+            return;
+        }
+    }
+    target.draw(sprite);
+}
+
 // Draws one map object with its animation and shadow, or a colored fallback if its texture is unavailable.
 inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, const GameState& game,
                             const MapObject& object)
@@ -426,7 +462,8 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
                 const SpriteShadowData* shadowData = GetNpcShadowData(object, *animation, *texture);
                 DrawSpriteShadow(target, *shadowData, frameIndex, frame, screenPos, sprite.getScale().x, sprite.getScale().y);
             }
-            target.draw(sprite);
+            DrawSpriteWithHitFlash(target, sprite, object.type == MapObjectType::Npc ? object.hitFlashRemaining : 0.0f,
+                                   MapObject::hitFlashDuration);
             return;
         }
 
@@ -441,7 +478,7 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
         }
         else if (object.type == MapObjectType::Npc)
         {
-            fallback.setFillColor(sf::Color(225, 180, 130));
+            fallback.setFillColor(object.hitFlashRemaining > 0.0f ? sf::Color::White : sf::Color(225, 180, 130));
         }
         else if (object.type == MapObjectType::Ground)
         {
@@ -454,6 +491,26 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
 
         target.draw(fallback);
     }
+}
+
+inline void RenderEnemyDetectionMarker(sf::RenderTarget& target, const Viewport& viewport,
+                                       const GameState& game, const MapObject& npc)
+{
+    if ((npc.npcDetectionRemaining <= 0.0f && npc.npcDetectionMarkerRemaining <= 0.0f) || !IsActiveEnemy(npc)) return;
+    float halfHeight = 32.0f;
+    if (sf::Texture* texture = GetCachedTexture(npc.spritePath))
+        if (const SpriteAnimation* animation = GetNpcAnimation(npc, *texture)) halfHeight *= animation->scale;
+    const sf::Vector2f position = WorldToScreen(npc.x, npc.y - halfHeight - 22.0f, game, viewport);
+    sf::RectangleShape mark({ 5.0f, 13.0f });
+    mark.setOrigin({ 2.5f, 0.0f });
+    mark.setPosition(position);
+    mark.setFillColor(sf::Color(255, 220, 48));
+    mark.setOutlineColor(sf::Color(35, 25, 10));
+    mark.setOutlineThickness(1.5f);
+    target.draw(mark);
+    mark.setSize({ 5.0f, 5.0f });
+    mark.setPosition({ position.x, position.y + 17.0f });
+    target.draw(mark);
 }
 
 // Draws non-NPC objects first, then NPCs sorted by world Y for depth ordering.
@@ -774,9 +831,9 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     }();
     const std::size_t direction = static_cast<std::size_t>(game.player.direction);
     const std::size_t cardinal = static_cast<std::size_t>(CardinalPlayerDirection(game.player.direction));
-    const std::size_t selectedIndex = game.player.hitRemaining > 0.0f
+    const std::size_t selectedIndex = game.player.attacking ? 12 + cardinal : game.player.hitRemaining > 0.0f
         ? (game.player.hitBlocked ? PlayerBlockClip : PlayerHitClip) + static_cast<std::size_t>(game.player.hitDirection)
-        : game.player.attacking ? 12 + cardinal : game.player.moving ? 4 + direction : cardinal;
+        : game.player.moving ? 4 + direction : cardinal;
     const PlayerAnimation& selected = playerAnimations[selectedIndex];
     if (selected.texture != nullptr)
     {
@@ -805,13 +862,13 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         playerSprite.setPosition({ viewport.width * 0.5f + game.cameraShake.offsetX,
                                    viewport.height * 0.5f + game.cameraShake.offsetY });
         DrawSpriteShadow(target, selected.shadow, frameIndex, frame, playerSprite.getPosition(), frameScale, frameScale);
-        target.draw(playerSprite);
+        DrawSpriteWithHitFlash(target, playerSprite, game.player.hitFlashRemaining, Player::hitFlashDuration);
     }
     else
     {
         // Fallback: a bright bluish-white rectangle when no texture is available.
         sf::RectangleShape player({ playerSize, playerSize });
-        player.setFillColor(sf::Color(176, 220, 255));
+        player.setFillColor(game.player.hitFlashRemaining > 0.0f ? sf::Color::White : sf::Color(176, 220, 255));
         player.setOrigin({ playerSize * 0.5f, playerSize * 0.5f });
         player.setPosition({ viewport.width * 0.5f + game.cameraShake.offsetX,
                              viewport.height * 0.5f + game.cameraShake.offsetY });
@@ -851,6 +908,13 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     {
         RenderWeather(target, game.weather, static_cast<float>(viewport.width), static_cast<float>(viewport.height), worldOrigin);
     }
+
+    sf::View markerView = worldView;
+    markerView.setViewport(windowViewport);
+    target.setView(markerView);
+    for (const MapObject& npc : game.activeMap.objects)
+        RenderEnemyDetectionMarker(target, viewport, game, npc);
+    target.setView(screenView);
 
     RenderDamageNumbers(target, game.damageNumbers,
         game.player.x - game.cameraShake.offsetX, game.player.y - game.cameraShake.offsetY,

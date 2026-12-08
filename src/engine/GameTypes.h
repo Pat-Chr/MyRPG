@@ -76,9 +76,12 @@ struct Player
 	float attackElapsed = 0.0f;
 	int attackDamage = 10;
 	int currentAttackDamage = 0;
+	bool currentAttackFullPower = false;
 	bool attackDamageApplied = false;
 	static constexpr float hitDuration = 0.25f;
+	static constexpr float hitFlashDuration = 0.15f;
 	float hitRemaining = 0.0f;
+	float hitFlashRemaining = 0.0f;
 	PlayerDirection hitDirection = PlayerDirection::Down;
 	bool hitBlocked = false;
 };
@@ -162,6 +165,8 @@ struct MapObject
 	float npcTargetX = 0.0f, npcTargetY = 0.0f;
 	bool npcAggro = false;
 	float npcAggroElapsed = 0.0f;
+	float npcDetectionRemaining = 0.0f;
+	float npcDetectionMarkerRemaining = 0.0f;
 	bool npcReturning = false;
 	std::vector<std::pair<float, float>> npcReturnPath;
 	bool npcAttacking = false;
@@ -172,6 +177,14 @@ struct MapObject
 	bool enemy = false;
 	bool savepoint = false;
 	float hitRemaining = 0.0f;
+	static constexpr float attackStunDuration = 0.5f;
+	static constexpr float hitFlashDuration = 0.15f;
+	static constexpr float knockbackDistance = 64.0f;
+	static constexpr float knockbackDuration = 0.2f;
+	float attackStunRemaining = 0.0f;
+	float hitFlashRemaining = 0.0f;
+	float knockbackRemaining = 0.0f;
+	float knockbackX = 0.0f, knockbackY = 0.0f;
 	int lastDamage = 0;
 };
 
@@ -297,5 +310,5 @@ struct GameState
 	MagicEffects magicEffects;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
-	std::size_t enemyAttackStarts = 0;
+	std::size_t enemyHits = 0;
 };

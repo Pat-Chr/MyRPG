@@ -149,6 +149,7 @@
     <None Include="Assets\Dialogues\Karl Nickel.json" />
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Combat\damage_numbers.vert" />
+    <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
     <None Include="Assets\Shaders\Effects\magic_effect.vert" />
     <None Include="Assets\Shaders\Effects\magic_effects.cfg" />
     <None Include="Assets\Shaders\Effects\magic_fire.frag" />

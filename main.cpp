@@ -127,10 +127,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     float nightFadeTime = 0.0f;
     constexpr float nightFadeDuration = 1.2f;
     // Load shaders after creating the window and render context so they are ready for first use
-    // and are not loaded isn the middle of a game effect.
+    // and are not loaded in the middle of a game effect.
     PreloadMagicShaders();
     PreloadWeatherShaders();
     PreloadDamageNumberRenderer();
+    GetNpcHitFlashShader();
 
     sf::Clock frameClock;
     sf::Clock playtimeClock;
@@ -729,7 +730,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         if (gameplaySimulationActive)
         {
             UpdateGame(game, deltaTime);
-            for (std::size_t i = 0; i < game.enemyAttackStarts; ++i) soundEffects.PlayEnemyAttack();
+            for (std::size_t i = 0; i < game.enemyHits; ++i) soundEffects.PlayEnemyHit();
             if (!game.pendingMonologue.empty())
             {
                 const std::string name = std::exchange(game.pendingMonologue, {});

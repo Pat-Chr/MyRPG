@@ -58,7 +58,7 @@ public:
 		}
 	}
 
-	void PlayEnemyAttack()
+	void PlayEnemyHit()
 	{
 		if (enemyAttack) enemyAttack->play();
 	}
