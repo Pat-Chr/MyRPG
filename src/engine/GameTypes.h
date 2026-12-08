@@ -310,5 +310,6 @@ struct GameState
 	MagicEffects magicEffects;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
+	float healthWarningTime = 0.0f;
 	std::size_t enemyHits = 0;
 };

@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
+#include <numbers>
 #include <optional>
 #include <set>
 #include <string>
@@ -46,6 +47,16 @@ inline sf::Vector2f WorldToScreen(float worldX, float worldY, const GameState& g
 
     return sf::Vector2f((worldX - game.player.x) + halfWidth + game.cameraShake.offsetX,
                         (worldY - game.player.y) + halfHeight + game.cameraShake.offsetY);
+}
+
+inline sf::Color HealthBarColor(float ratio, float warningTime)
+{
+    if (ratio >= 0.5f) return sf::Color(55, 190, 80);
+    if (ratio >= 0.2f) return sf::Color(230, 190, 45);
+    const float brightness = 0.725f + 0.275f * std::cos(warningTime * std::numbers::pi_v<float>);
+    return sf::Color(static_cast<std::uint8_t>(std::lround(220.0f * brightness)),
+                     static_cast<std::uint8_t>(std::lround(50.0f * brightness)),
+                     static_cast<std::uint8_t>(std::lround(50.0f * brightness)));
 }
 
 /**
@@ -1033,12 +1044,12 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     constexpr float barWidth = 224.0f;
     constexpr float barHeight = 18.0f;
     constexpr float barInset = 4.0f;
-    const auto drawResourceBar = [&](float y, float ratio, int value, int maximum, sf::Color color)
+    const auto drawResourceBar = [&](float y, float ratio, int value, int maximum, sf::Color color, sf::Color outline)
     {
         sf::RectangleShape frame({ barWidth, barHeight });
         frame.setPosition({ 16.0f, y });
         frame.setFillColor(sf::Color(18, 24, 35, 220));
-        frame.setOutlineColor(sf::Color(199, 186, 128));
+        frame.setOutlineColor(outline);
         frame.setOutlineThickness(1.0f);
         target.draw(frame);
 
@@ -1063,12 +1074,15 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     };
     const float staminaY = static_cast<float>(viewport.height) - barHeight - 16.0f;
     const float staminaRatio = std::clamp(game.player.stamina / Player::maxStamina, 0.0f, 1.0f);
+    const sf::Color standardOutline(199, 186, 128);
     drawResourceBar(staminaY, staminaRatio, static_cast<int>(std::lround(staminaRatio * Player::maxStamina)),
-                    static_cast<int>(Player::maxStamina), sf::Color(226, 180, 62));
+                    static_cast<int>(Player::maxStamina), sf::Color(226, 180, 62), standardOutline);
     const int health = std::clamp(game.player.health, 0, Player::maxHealth);
+    const float healthRatio = static_cast<float>(health) / Player::maxHealth;
     const float healthY = staminaY - barHeight - 6.0f;
-    drawResourceBar(healthY, static_cast<float>(health) / Player::maxHealth,
-                    health, Player::maxHealth, sf::Color(190, 55, 55));
+    const sf::Color healthColor = HealthBarColor(healthRatio, game.healthWarningTime);
+    drawResourceBar(healthY, healthRatio, health, Player::maxHealth, healthColor,
+                    healthRatio < 0.2f ? healthColor : standardOutline);
     if (fontLoaded && game.player.blockNoticeRemaining > 0.0f)
     {
         sf::Text notice(overlayFont, "Blocked " + std::to_string(game.player.blockedAmount), 14);

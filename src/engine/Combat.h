@@ -60,7 +60,7 @@ inline bool IsNpcInPlayerAttackRange(const Player& player, const MapObject& npc)
 }
 
 // Applies damage to a living enemy and records its hit reaction and floating damage number.
-inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
+inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool fullPower = false)
 {
 	if (damage < 0)
 	{
@@ -80,7 +80,7 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 			? (*animations)[NpcHitClip]->frameDuration * static_cast<float>((*animations)[NpcHitClip]->frames.size()) : 0.2f;
 	}
 	npc.lastDamage = damage;
-	game.damageNumbers.push_back({ std::to_string(damage), npc.x, npc.y - 48.0f });
+	game.damageNumbers.emplace_back(damage, npc.x, npc.y - 48.0f, fullPower);
 	return true;
 }
 
@@ -93,7 +93,7 @@ inline void ApplyPlayerDamage(GameState& game, int damage, bool blocked = false)
 	}
 	const int appliedDamage = (std::min)(game.player.health, damage);
 	game.player.health -= appliedDamage;
-	game.damageNumbers.push_back({ std::to_string(blocked ? appliedDamage : damage), game.player.x, game.player.y - 48.0f });
+	game.damageNumbers.emplace_back(blocked ? appliedDamage : damage, game.player.x, game.player.y - 48.0f);
 }
 
 inline void ApplyPlayerHit(GameState& game, int damage, PlayerDirection direction, bool blocked)
@@ -136,7 +136,8 @@ inline void ApplyPlayerAttackDamage(GameState& game)
 	if (game.player.attackDamageApplied) return;
 	game.player.attackDamageApplied = true;
 	for (MapObject& npc : game.activeMap.objects)
-		if (IsNpcInPlayerAttackRange(game.player, npc) && ApplyNpcDamage(game, npc, game.player.currentAttackDamage))
+		if (IsNpcInPlayerAttackRange(game.player, npc) &&
+			ApplyNpcDamage(game, npc, game.player.currentAttackDamage, game.player.currentAttackFullPower))
 		{
 			if (game.player.currentAttackFullPower && IsNpcAlive(npc))
 			{

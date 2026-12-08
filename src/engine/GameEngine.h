@@ -333,6 +333,7 @@ inline void InitializeGameState(GameState& game)
     game.player.hitRemaining = 0.0f;
     game.player.hitFlashRemaining = 0.0f;
     game.player.blockNoticeRemaining = 0.0f;
+    game.healthWarningTime = 0.0f;
     game.lastTriggeredEvent.clear();
     game.pendingMonologue.clear();
     game.monologueOriginalDirection.reset();
@@ -755,6 +756,8 @@ inline void UpdateGame(GameState& game, float deltaTime)
     UpdateMagicEffects(game.magicEffects, deltaTime);
     UpdateDamageNumbers(game.damageNumbers, deltaTime);
     game.player.blockNoticeRemaining = (std::max)(0.0f, game.player.blockNoticeRemaining - deltaTime);
+    game.healthWarningTime = game.player.health < Player::maxHealth * 0.2f
+        ? std::fmod(game.healthWarningTime + (std::max)(0.0f, deltaTime), 2.0f) : 0.0f;
     UpdateCameraShake(game.cameraShake, deltaTime);
     UpdateWeather(game.weather, deltaTime);
     for (MapObject& object : game.activeMap.objects)
