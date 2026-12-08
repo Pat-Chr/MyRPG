@@ -14,7 +14,11 @@ inline constexpr float EnemyDetectionRadius = 240.0f;
 inline constexpr float EnemyProximityRadius = EnemyDetectionRadius * 0.25f;
 inline constexpr float EnemyVisionHalfAngle = 50.0f * std::numbers::pi_v<float> / 180.0f;
 inline constexpr float EnemyAttackRange = 40.0f;
+inline constexpr float EnemyAttackRangeTolerance = 0.001f;
 inline constexpr float EnemyChaseSpeed = 180.0f;
+inline constexpr float EnemyAggroDuration = 10.0f;
+inline constexpr float EnemyReturnSpeed = 90.0f;
+inline constexpr int EnemyAttackDamage = 5;
 
 inline bool IsActiveEnemy(const MapObject& npc)
 {
@@ -88,29 +92,118 @@ inline void SetEnemyMoving(MapObject& npc, bool moving)
 	npc.npcMoving = moving;
 }
 
-// Returns true while pursuing or attacking, overriding the ordinary walking area.
+inline bool IsEnemyMeleePathBlocked(const GameState& game, const MapObject& npc, float dx, float dy, float distance)
+{
+	const float largestOffset = (std::max)(std::abs(dx), std::abs(dy));
+	if (largestOffset <= Player::hitboxSize) return false;
+	// Stop before the square hitboxes touch, including along diagonal approaches.
+	const float gap = distance * (1.0f - Player::hitboxSize / largestOffset);
+	for (float travel = 4.0f; travel < gap; travel += 4.0f)
+		if (IsNpcPositionBlocked(game, npc, npc.x + dx / distance * travel, npc.y + dy / distance * travel))
+			return true;
+	return false;
+}
+
+inline void UpdateEnemyReturn(GameState& game, MapObject& npc, float deltaTime)
+{
+	float remaining = EnemyReturnSpeed * deltaTime;
+	bool moved = false;
+	while (!npc.npcReturnPath.empty() && remaining > 0.0f)
+	{
+		const auto [targetX, targetY] = npc.npcReturnPath.back();
+		const float dx = targetX - npc.x, dy = targetY - npc.y;
+		const float distance = std::hypot(dx, dy);
+		if (distance <= 0.001f)
+		{
+			npc.npcReturnPath.pop_back();
+			continue;
+		}
+		const float travel = (std::min)({ distance, remaining, 8.0f });
+		const float nextX = npc.x + dx / distance * travel;
+		const float nextY = npc.y + dy / distance * travel;
+		if (IsNpcPositionBlocked(game, npc, nextX, nextY)) break;
+		npc.npcDirection = std::abs(dx) > std::abs(dy)
+			? (dx < 0.0f ? PlayerDirection::Left : PlayerDirection::Right)
+			: (dy < 0.0f ? PlayerDirection::Up : PlayerDirection::Down);
+		npc.x = nextX;
+		npc.y = nextY;
+		remaining -= travel;
+		moved = true;
+		if (travel >= distance) npc.npcReturnPath.pop_back();
+	}
+	SetEnemyMoving(npc, moved);
+	if (npc.npcReturnPath.empty())
+	{
+		npc.npcReturning = false;
+		SetEnemyMoving(npc, false);
+		npc.npcWalkWait = 2.0f;
+	}
+}
+
+// Returns true while pursuing, attacking, or returning to the patrol area.
 inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 {
 	if (!IsActiveEnemy(npc))
 	{
 		npc.npcAggro = false;
+		npc.npcAggroElapsed = 0.0f;
+		npc.npcReturning = false;
+		npc.npcReturnPath.clear();
 		npc.npcAttacking = false;
 		npc.npcAttackElapsed = 0.0f;
 		return false;
 	}
+	if (npc.npcReturning)
+	{
+		if (deltaTime > 0.0f) UpdateEnemyReturn(game, npc, deltaTime);
+		return true;
+	}
 	const float dx = game.player.x - npc.x, dy = game.player.y - npc.y;
 	const float distance = std::hypot(dx, dy);
-	if (!npc.npcAggro && !IsPlayerInEnemyVision(game.player, npc, game.activeMap)) return false;
-	npc.npcAggro = true;
+	if (!npc.npcAggro)
+	{
+		if (!IsPlayerInEnemyVision(game.player, npc, game.activeMap)) return false;
+		npc.npcAggro = true;
+		npc.npcAggroElapsed = 0.0f;
+		npc.npcReturnPath.clear();
+	}
 	if (deltaTime <= 0.0f) return true;
+	npc.npcAggroElapsed += deltaTime;
+	if (npc.npcAggroElapsed >= EnemyAggroDuration)
+	{
+		npc.npcAggro = false;
+		npc.npcAttacking = false;
+		npc.npcAttackElapsed = 0.0f;
+		npc.npcReturning = true;
+		SetEnemyMoving(npc, false);
+		return true;
+	}
 
 	const NpcAnimations* animations = GetNpcAnimations(npc.spritePath);
 	if (npc.npcAttacking)
 	{
 		SetEnemyMoving(npc, false);
 		const auto& clip = (*animations)[NpcAttackClip + static_cast<std::size_t>(npc.npcDirection)];
+		const float previousElapsed = npc.npcAttackElapsed;
+		const float duration = clip->frameDuration * static_cast<float>(clip->frames.size());
 		npc.npcAttackElapsed += deltaTime;
-		if (npc.npcAttackElapsed < clip->frameDuration * static_cast<float>(clip->frames.size())) return true;
+		if (previousElapsed < duration * 0.5f && npc.npcAttackElapsed >= duration * 0.5f)
+		{
+			const auto [forwardX, forwardY] = EnemyFacingVector(npc.npcDirection);
+			const float forward = dx * forwardX + dy * forwardY;
+			const float side = std::abs(dx * forwardY - dy * forwardX);
+			const bool blocked = TraceWallSight(game.activeMap.wallCells, npc.x, npc.y, dx, dy).blocked ||
+				IsEnemyMeleePathBlocked(game, npc, dx, dy, distance);
+			if (!blocked && distance <= EnemyAttackRange + EnemyAttackRangeTolerance && forward > 0.0f && side < Player::hitboxSize * 1.5f)
+			{
+				ApplyPlayerDamage(game, EnemyAttackDamage);
+				game.player.hitDirection = npc.npcDirection;
+				game.player.hitRemaining = Player::hitDuration;
+				game.player.attacking = false;
+				game.player.moving = false;
+			}
+		}
+		if (npc.npcAttackElapsed < duration) return true;
 		npc.npcAttacking = false;
 		npc.npcAttackElapsed = 0.0f;
 		npc.npcAnimationTime = 0.0;
@@ -124,22 +217,16 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 		npc.npcDirection = direction;
 		npc.npcAnimationTime = 0.0;
 	}
-	if (distance <= EnemyAttackRange)
+	if (distance <= EnemyAttackRange + EnemyAttackRangeTolerance)
 	{
 		SetEnemyMoving(npc, false);
-		// Test the gap with the existing collision box, stopping before the player's box.
-		bool blocked = false;
-		for (float travel = 4.0f; travel < distance - Player::hitboxSize; travel += 4.0f)
-			if (IsNpcPositionBlocked(game, npc, npc.x + dx / distance * travel, npc.y + dy / distance * travel))
-			{
-				blocked = true;
-				break;
-			}
+		const bool blocked = IsEnemyMeleePathBlocked(game, npc, dx, dy, distance);
 		if (!blocked && animations && (*animations)[NpcAttackClip + static_cast<std::size_t>(direction)])
 		{
 			npc.npcAttacking = true;
 			npc.npcAttackElapsed = 0.0f;
 			npc.npcAnimationTime = 0.0;
+			++game.enemyAttackStarts;
 		}
 		return true;
 	}
@@ -152,6 +239,7 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	{
 		if (!IsNpcPositionBlocked(game, npc, npc.x + stepX, npc.y + stepY))
 		{
+			npc.npcReturnPath.emplace_back(npc.x, npc.y);
 			npc.x += stepX;
 			npc.y += stepY;
 			moved = true;
@@ -162,11 +250,13 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 			bool slid = false;
 			if (stepX != 0.0f && !IsNpcPositionBlocked(game, npc, npc.x + stepX, npc.y))
 			{
+				npc.npcReturnPath.emplace_back(npc.x, npc.y);
 				npc.x += stepX;
 				slid = true;
 			}
 			if (stepY != 0.0f && !IsNpcPositionBlocked(game, npc, npc.x, npc.y + stepY))
 			{
+				npc.npcReturnPath.emplace_back(npc.x, npc.y);
 				npc.y += stepY;
 				slid = true;
 			}

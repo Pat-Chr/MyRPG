@@ -26,6 +26,8 @@ public:
 		}
 		attack.emplace(attackBuffer);
 		attack->setVolume(60.0f);
+		enemyAttack.emplace(attackBuffer);
+		enemyAttack->setVolume(60.0f);
 
 		if (!footstepBuffer.loadFromFile("Assets/Sounds/Movement/footstep.wav"))
 		{
@@ -56,6 +58,11 @@ public:
 		}
 	}
 
+	void PlayEnemyAttack()
+	{
+		if (enemyAttack) enemyAttack->play();
+	}
+
 	// Plays the continuous footstep recording while the player is moving.
 	void UpdateFootsteps(bool moving, bool sprinting)
 	{
@@ -80,6 +87,7 @@ private:
 	sf::SoundBuffer footstepBuffer;
 	std::optional<sf::Sound> click;
 	std::optional<sf::Sound> attack;
+	std::optional<sf::Sound> enemyAttack;
 	std::optional<sf::Sound> footstep;
 	int nextAttackPitch = 0;
 };

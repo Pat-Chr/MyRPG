@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "DamageNumbers.h"
@@ -44,6 +45,8 @@ struct Player
 	// Movement speed in pixels per second.
 	float speed = 220.0f;
 
+	static constexpr int maxHealth = 50;
+	int health = maxHealth;
 	static constexpr float maxStamina = 100.0f;
 	static constexpr float sprintSpeedMultiplier = 1.65f;
 	static constexpr float staminaDrainPerSecond = 27.0f;
@@ -69,6 +72,9 @@ struct Player
 	int attackDamage = 10;
 	int currentAttackDamage = 0;
 	bool attackDamageApplied = false;
+	static constexpr float hitDuration = 0.25f;
+	float hitRemaining = 0.0f;
+	PlayerDirection hitDirection = PlayerDirection::Down;
 };
 
 // Combined movement state from the available input devices.
@@ -149,6 +155,9 @@ struct MapObject
 	float npcWalkWait = 2.0f;
 	float npcTargetX = 0.0f, npcTargetY = 0.0f;
 	bool npcAggro = false;
+	float npcAggroElapsed = 0.0f;
+	bool npcReturning = false;
+	std::vector<std::pair<float, float>> npcReturnPath;
 	bool npcAttacking = false;
 	float npcAttackElapsed = 0.0f;
 	int health = 100;
@@ -282,4 +291,5 @@ struct GameState
 	MagicEffects magicEffects;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
+	std::size_t enemyAttackStarts = 0;
 };

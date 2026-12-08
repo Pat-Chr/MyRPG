@@ -80,6 +80,17 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 	return true;
 }
 
+inline void ApplyPlayerDamage(GameState& game, int damage)
+{
+	if (damage < 0)
+	{
+		std::fprintf(stderr, "Invalid player damage %d\n", damage);
+		return;
+	}
+	game.player.health = (std::max)(0, game.player.health - damage);
+	game.damageNumbers.push_back({ std::to_string(damage), game.player.x, game.player.y - 48.0f });
+}
+
 // Scales base attack damage by current stamina, returning zero at or below ten percent.
 inline int CalculatePlayerAttackDamage(const Player& player)
 {

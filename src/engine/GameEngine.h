@@ -106,6 +106,7 @@ inline void BeginMapTransition(GameState& game,
         << targetPlayerX << ", " << targetPlayerY << ").\n";
 #endif
     game.player.attacking = false;
+    game.player.hitRemaining = 0.0f;
     game.mapTransition.phase = MapTransitionPhase::FadeOut;
     game.mapTransition.timer = 0.0f;
     game.mapTransition.targetMapPath = std::move(targetMapPath);
@@ -322,10 +323,12 @@ inline void InitializeGameState(GameState& game)
 {
     game.player.x = 1152.0f;
     game.player.y = 576.0f;
+    game.player.health = Player::maxHealth;
     game.player.direction = PlayerDirection::Down;
     game.player.moving = false;
     game.player.attacking = false;
     game.player.attackElapsed = 0.0f;
+    game.player.hitRemaining = 0.0f;
     game.lastTriggeredEvent.clear();
     game.pendingMonologue.clear();
     game.monologueOriginalDirection.reset();
@@ -530,7 +533,7 @@ inline bool TryRestorePlayerPosition(GameState& game, const std::string& mapPath
 // Interacts with the nearest NPC in view and returns it.
 inline MapObject* InteractWithNpc(GameState& game)
 {
-    if (IsMapTransitionActive(game)) return nullptr;
+    if (IsMapTransitionActive(game) || game.player.hitRemaining > 0.0f) return nullptr;
 
     float facingX = 0.0f, facingY = 0.0f;
     switch (game.player.direction)
@@ -681,7 +684,7 @@ inline void UpdateNpcWalking(GameState& game, MapObject& npc, float deltaTime)
 // Starts an attack only when gameplay is active and a directional attack clip is available.
 inline void StartPlayerAttack(GameState& game)
 {
-    if (IsMapTransitionActive(game) || game.player.attacking ||
+    if (IsMapTransitionActive(game) || game.player.attacking || game.player.hitRemaining > 0.0f ||
         !game.pendingMonologue.empty() || game.monologueOriginalDirection) return;
     const PlayerDirection direction = CardinalPlayerDirection(game.player.direction);
     const auto& animation = GetPlayerAnimations()[12 + static_cast<std::size_t>(direction)];
@@ -718,6 +721,7 @@ inline void UpdatePlayerStamina(Player& player, float deltaTime, bool sprinting)
 // Effects continue during map transitions; movement and trigger checks are paused.
 inline void UpdateGame(GameState& game, float deltaTime)
 {
+    game.enemyAttackStarts = 0;
     if (!game.pendingMonologue.empty() || game.monologueOriginalDirection) return;
     if (!game.input.sprint) game.player.sprintExhausted = false;
     UpdateMagicEffects(game.magicEffects, deltaTime);
@@ -748,9 +752,18 @@ inline void UpdateGame(GameState& game, float deltaTime)
         return;
     }
 
+    const float hitTimeAtFrameStart = game.player.hitRemaining;
+    game.player.hitRemaining = (std::max)(0.0f, hitTimeAtFrameStart - deltaTime);
     for (MapObject& object : game.activeMap.objects)
         if (object.type == MapObjectType::Npc && !UpdateEnemyAI(game, object, deltaTime))
             UpdateNpcWalking(game, object, deltaTime);
+
+    if (game.player.hitRemaining > 0.0f)
+    {
+        game.player.moving = false;
+        UpdatePlayerStamina(game.player, deltaTime, false);
+        return;
+    }
 
     if (game.player.attacking)
     {
@@ -764,6 +777,13 @@ inline void UpdateGame(GameState& game, float deltaTime)
         return;
     }
 
+    const float movementDelta = (std::max)(0.0f, deltaTime - hitTimeAtFrameStart);
+    if (hitTimeAtFrameStart > 0.0f)
+    {
+        game.player.moving = false;
+        UpdatePlayerStamina(game.player, (std::min)(deltaTime, hitTimeAtFrameStart), false);
+        if (movementDelta == 0.0f) return;
+    }
     float moveX = 0.0f;
     float moveY = 0.0f;
 
@@ -785,14 +805,14 @@ inline void UpdateGame(GameState& game, float deltaTime)
     // Check axes separately so diagonal movement can slide along obstacles.
     const float previousX = game.player.x;
     const float previousY = game.player.y;
-    const float nextX = game.player.x + (moveX * movementSpeed * deltaTime);
+    const float nextX = game.player.x + (moveX * movementSpeed * movementDelta);
     if (!IsSolidObjectBlockingPosition(game, nextX, game.player.y) &&
         !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, nextX, game.player.y))
     {
         game.player.x = nextX;
     }
 
-    const float nextY = game.player.y + (moveY * movementSpeed * deltaTime);
+    const float nextY = game.player.y + (moveY * movementSpeed * movementDelta);
     if (!IsSolidObjectBlockingPosition(game, game.player.x, nextY) &&
         !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, game.player.x, nextY))
     {
@@ -802,7 +822,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
     const float actualX = game.player.x - previousX;
     const float actualY = game.player.y - previousY;
     game.player.moving = actualX != 0.0f || actualY != 0.0f;
-    UpdatePlayerStamina(game.player, deltaTime, wantsToSprint && game.player.moving);
+    UpdatePlayerStamina(game.player, movementDelta, wantsToSprint && game.player.moving);
     const float facingX = game.player.moving ? actualX : moveX;
     const float facingY = game.player.moving ? actualY : moveY;
     if (facingY < 0.0f)

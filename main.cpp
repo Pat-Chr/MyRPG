@@ -146,7 +146,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     const auto getSavePosition = [](const GameState& state, const std::string& name, double seconds, bool complete)
     {
         return SaveGamePosition{ std::filesystem::path(state.activeMapPath).filename().string(),
-            state.player.x, state.player.y, name, seconds, complete };
+            state.player.x, state.player.y, name, seconds, complete, state.player.health };
     };
     // Activates an existing or loaded slot and resets the menu selection to a defined
     // state for a later return to the menu.
@@ -194,6 +194,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             showSaveGameError(error);
             return false;
         }
+        game.player.health = position.health;
         beginGame(id, std::move(position.name), position.playtimeSeconds.value_or(0.0), position.playtimeComplete);
         return true;
     };
@@ -588,7 +589,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     playtimeClock.restart();
                 }
 #endif
-                else if (key->code == sf::Keyboard::Key::M && !IsMapTransitionActive(game))
+                else if (key->code == sf::Keyboard::Key::M && !IsMapTransitionActive(game) && game.player.hitRemaining <= 0.0f)
                 {
                     StartMagicEffect(game.magicEffects, "sparkle", game.player.x, game.player.y);
                     soundEffects.PlayClick();
@@ -726,6 +727,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         if (gameplaySimulationActive)
         {
             UpdateGame(game, deltaTime);
+            for (std::size_t i = 0; i < game.enemyAttackStarts; ++i) soundEffects.PlayEnemyAttack();
             if (!game.pendingMonologue.empty())
             {
                 const std::string name = std::exchange(game.pendingMonologue, {});

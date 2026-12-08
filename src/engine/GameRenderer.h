@@ -756,7 +756,7 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     };
     static const auto playerAnimations = []
     {
-        std::array<PlayerAnimation, 16> animations;
+        std::array<PlayerAnimation, std::tuple_size_v<PlayerAnimations>> animations;
         const PlayerAnimations& clips = GetPlayerAnimations();
         for (std::size_t i = 0; i < clips.size(); ++i)
         {
@@ -774,8 +774,9 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     }();
     const std::size_t direction = static_cast<std::size_t>(game.player.direction);
     const std::size_t cardinal = static_cast<std::size_t>(CardinalPlayerDirection(game.player.direction));
-    const std::size_t selectedIndex = game.player.attacking ? 12 + cardinal :
-        game.player.moving ? 4 + direction : cardinal;
+    const std::size_t selectedIndex = game.player.hitRemaining > 0.0f
+        ? PlayerHitClip + static_cast<std::size_t>(game.player.hitDirection)
+        : game.player.attacking ? 12 + cardinal : game.player.moving ? 4 + direction : cardinal;
     const PlayerAnimation& selected = playerAnimations[selectedIndex];
     if (selected.texture != nullptr)
     {
@@ -965,39 +966,44 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         }
     }
 
-    constexpr float staminaFrameWidth = 224.0f;
-    constexpr float staminaFrameHeight = 18.0f;
-    constexpr float staminaInset = 4.0f;
-    const float staminaRatio = std::clamp(game.player.stamina / Player::maxStamina, 0.0f, 1.0f);
-    sf::RectangleShape staminaFrame({ staminaFrameWidth, staminaFrameHeight });
-    staminaFrame.setPosition({ 16.0f, static_cast<float>(viewport.height) - staminaFrameHeight - 16.0f });
-    staminaFrame.setFillColor(sf::Color(18, 24, 35, 220));
-    staminaFrame.setOutlineColor(sf::Color(199, 186, 128));
-    staminaFrame.setOutlineThickness(1.0f);
-    target.draw(staminaFrame);
-
-    sf::RectangleShape staminaFill({ (staminaFrameWidth - 2.0f * staminaInset) * staminaRatio,
-                                     staminaFrameHeight - 2.0f * staminaInset });
-    staminaFill.setPosition({ 16.0f + staminaInset,
-                              static_cast<float>(viewport.height) - staminaFrameHeight - 16.0f + staminaInset });
-    staminaFill.setFillColor(sf::Color(226, 180, 62));
-    target.draw(staminaFill);
-
-    if (fontLoaded)
+    constexpr float barWidth = 224.0f;
+    constexpr float barHeight = 18.0f;
+    constexpr float barInset = 4.0f;
+    const auto drawResourceBar = [&](float y, float ratio, int value, int maximum, sf::Color color)
     {
-        char staminaBuffer[16];
-        std::snprintf(staminaBuffer, sizeof(staminaBuffer), "%d / 100",
-                      static_cast<int>(std::lround(staminaRatio * Player::maxStamina)));
-        sf::Text staminaText(overlayFont, staminaBuffer, 14);
-        staminaText.setFillColor(sf::Color::White);
-        staminaText.setOutlineColor(sf::Color(18, 24, 35));
-        staminaText.setOutlineThickness(1.0f);
-        const sf::FloatRect textBounds = staminaText.getLocalBounds();
-        staminaText.setPosition({ 16.0f + (staminaFrameWidth - textBounds.size.x) * 0.5f - textBounds.position.x,
-                                  static_cast<float>(viewport.height) - staminaFrameHeight - 16.0f +
-                                      (staminaFrameHeight - textBounds.size.y) * 0.5f - textBounds.position.y });
-        target.draw(staminaText);
-    }
+        sf::RectangleShape frame({ barWidth, barHeight });
+        frame.setPosition({ 16.0f, y });
+        frame.setFillColor(sf::Color(18, 24, 35, 220));
+        frame.setOutlineColor(sf::Color(199, 186, 128));
+        frame.setOutlineThickness(1.0f);
+        target.draw(frame);
+
+        sf::RectangleShape fill({ (barWidth - 2.0f * barInset) * ratio, barHeight - 2.0f * barInset });
+        fill.setPosition({ 16.0f + barInset, y + barInset });
+        fill.setFillColor(color);
+        target.draw(fill);
+
+        if (fontLoaded)
+        {
+            char buffer[32];
+            std::snprintf(buffer, sizeof(buffer), "%d / %d", value, maximum);
+            sf::Text text(overlayFont, buffer, 14);
+            text.setFillColor(sf::Color::White);
+            text.setOutlineColor(sf::Color(18, 24, 35));
+            text.setOutlineThickness(1.0f);
+            const sf::FloatRect bounds = text.getLocalBounds();
+            text.setPosition({ 16.0f + (barWidth - bounds.size.x) * 0.5f - bounds.position.x,
+                               y + (barHeight - bounds.size.y) * 0.5f - bounds.position.y });
+            target.draw(text);
+        }
+    };
+    const float staminaY = static_cast<float>(viewport.height) - barHeight - 16.0f;
+    const float staminaRatio = std::clamp(game.player.stamina / Player::maxStamina, 0.0f, 1.0f);
+    drawResourceBar(staminaY, staminaRatio, static_cast<int>(std::lround(staminaRatio * Player::maxStamina)),
+                    static_cast<int>(Player::maxStamina), sf::Color(226, 180, 62));
+    const int health = std::clamp(game.player.health, 0, Player::maxHealth);
+    drawResourceBar(staminaY - barHeight - 6.0f, static_cast<float>(health) / Player::maxHealth,
+                    health, Player::maxHealth, sf::Color(190, 55, 55));
 
     // Map-transition overlay (fade-in or fade-out effect).
     if (game.mapTransition.phase != MapTransitionPhase::None)

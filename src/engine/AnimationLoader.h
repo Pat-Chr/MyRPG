@@ -283,13 +283,24 @@ inline const NpcAnimations* GetNpcAnimations(const std::string& spritePath)
 	return found->second ? &*found->second : nullptr;
 }
 
-using PlayerAnimations = std::array<std::optional<SpriteAnimation>, 16>;
+inline constexpr std::size_t PlayerHitClip = 16;
+using PlayerAnimations = std::array<std::optional<SpriteAnimation>, 20>;
 inline bool LoadPlayerAnimationsFromFile(const std::string& path, PlayerAnimations& animations)
 {
-	const std::array<std::string, 16> names{ "idle_down", "idle_up", "idle_left", "idle_right",
+	const std::array<std::string, 20> names{ "idle_down", "idle_up", "idle_left", "idle_right",
 		"walk_down", "walk_up", "walk_left", "walk_right", "walk_northwest", "walk_northeast",
-		"walk_southwest", "walk_southeast", "attack_down", "attack_up", "attack_left", "attack_right" };
-	return LoadAnimationSetFromFile(path, names, names.size(), animations);
+		"walk_southwest", "walk_southeast", "attack_down", "attack_up", "attack_left", "attack_right",
+		"hit_down", "hit_up", "hit_left", "hit_right" };
+	PlayerAnimations loaded;
+	if (!LoadAnimationSetFromFile(path, names, names.size(), loaded)) return false;
+	for (std::size_t i = PlayerHitClip; i < names.size(); ++i)
+		if (loaded[i]->frames.size() != 1)
+		{
+			std::fprintf(stderr, "Player hit animation '%s' must have exactly one frame: %s\n", names[i].c_str(), path.c_str());
+			return false;
+		}
+	animations = std::move(loaded);
+	return true;
 }
 
 inline const PlayerAnimations& GetPlayerAnimations()

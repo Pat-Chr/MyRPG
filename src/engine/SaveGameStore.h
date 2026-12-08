@@ -9,6 +9,7 @@
 #include <optional>
 #include <utility>
 
+#include "GameTypes.h"
 #include "UserDataFiles.h"
 
 struct SaveGamePosition
@@ -19,6 +20,7 @@ struct SaveGamePosition
 	std::string name;
 	std::optional<double> playtimeSeconds;
 	bool playtimeComplete = false;
+	int health = Player::maxHealth;
 };
 
 struct SaveGameSlot
@@ -119,6 +121,16 @@ public:
 			error = "Der Spielstand enthaelt eine ungueltige Spielzeit.";
 			return false;
 		}
+		if (document.contains("health"))
+		{
+			const auto& field = document["health"];
+			if (!field.is_number_integer() || field < 0 || field > Player::maxHealth)
+			{
+				error = "Der Spielstand enthaelt ungueltige Lebenspunkte.";
+				return false;
+			}
+			loaded.health = field.get<int>();
+		}
 		loaded.mapFile = document["map"].get<std::string>();
 		if (document.contains("name")) loaded.name = document["name"].get<std::string>();
 		if (!IsMapFileName(loaded.mapFile))
@@ -170,6 +182,11 @@ public:
 private:
 	bool Write(SaveGameSlot::Id id, const SaveGamePosition& position, bool replaceExisting, std::string& error) const
 	{
+		if (position.health < 0 || position.health > Player::maxHealth)
+		{
+			error = "Die aktuellen Lebenspunkte koennen nicht gespeichert werden.";
+			return false;
+		}
 		if (!IsMapFileName(position.mapFile) || !std::isfinite(position.x) || !std::isfinite(position.y) ||
 			(position.playtimeSeconds && (!std::isfinite(*position.playtimeSeconds) ||
 				*position.playtimeSeconds < 0.0 || *position.playtimeSeconds > MaxPlaytimeSeconds)))
@@ -180,7 +197,7 @@ private:
 		std::filesystem::path path;
 		if (!ResolveSlot(id, path, error)) return false;
 		nlohmann::json document{ { "version", Version }, { "map", position.mapFile },
-			{ "x", position.x }, { "y", position.y } };
+			{ "x", position.x }, { "y", position.y }, { "health", position.health } };
 		if (!position.name.empty()) document["name"] = position.name;
 		if (position.playtimeSeconds)
 		{

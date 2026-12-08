@@ -127,3 +127,23 @@ frame 0 1920 128 128
 frame 128 1920 128 128
 frame 256 1920 128 128
 frame 384 1920 128 128
+
+animation hit-up
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 0 2048 128 128
+
+animation hit-right
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 128 2048 128 128
+
+animation hit-left
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 256 2048 128 128
+
+animation hit-down
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 384 2048 128 128
