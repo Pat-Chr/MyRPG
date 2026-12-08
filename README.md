@@ -2,9 +2,15 @@
 
 MyRPG ist ein Windows-Projekt, in dem ich meine eigene kleine RPG-Engine mit C++20 und SFML 3 entwickle. Der aktuelle Stand ist ein spielbarer Prototyp mit Bewegung, Karten, Animationen, Kollisionen, NPCs, Dialogues, Nahkampf, Sprint und Effekten.
 
-> Ich schreibe meine eigene kleine RPG-Engine. Sie soll später auch ohne Programmierkenntnisse das Erstellen eines eigenen kleinen Adventures ermöglichen. Durch das Erstellen eigener Assets, Skripte und Maps soll man einfach seine eigene Welt erschaffen können.
->
-> **Das ist das langfristige Ziel, noch nicht der aktuelle Funktionsumfang:** Der Prototyp enthält einen einfachen Map-Editor und datengetriebene Trigger-Ereignisse, aber noch keine Skript-Laufzeit.
+# Wie dieses Projekt entstanden ist
+
+Nach einigem Experimentieren mit verschiedenen Programmiersprachen entstand die Idee ein kleines Spiel anzufangen, welches relativ simpel mit dem manuellen importieren von Assets und scheiben von Scripten erweiterbar ist.
+Der erste Versuch Entstand im Browser als JS Programm, wurd aber abgebrochen wegen Schwierigkeiten mit dem lesen von Asssets in Unterordnern.
+Die zweite Version entstand mit Hilfe von VisualStudio und einem Standardtemplate. Zu dem Zeitpunkt kam auch die Entscheidung SFML zu verwenden.
+Dies ist der aktuelle Stand, welcher in regelmässig ABständen weiterentwickelt wird.
+
+> Diese 2D Engine soll später auch ohne Programmierkenntnisse das Erstellen eines eigenen kleinen Adventures ermöglichen. Durch das Erstellen eigener Assets, Skripte und Maps soll man einfach seine eigene Welt erschaffen können, ohne am Soucecode selbst etwas zu verändern.
+> Der Prototyp enthält einen einfachen Map-Editor und datengetriebene Trigger-Ereignisse, aber noch keine Skript-Laufzeit.
 
 ## 📚 Dokumentation
 
