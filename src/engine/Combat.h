@@ -80,15 +80,37 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage)
 	return true;
 }
 
-inline void ApplyPlayerDamage(GameState& game, int damage)
+inline void ApplyPlayerDamage(GameState& game, int damage, bool blocked = false)
 {
 	if (damage < 0)
 	{
 		std::fprintf(stderr, "Invalid player damage %d\n", damage);
 		return;
 	}
-	game.player.health = (std::max)(0, game.player.health - damage);
-	game.damageNumbers.push_back({ std::to_string(damage), game.player.x, game.player.y - 48.0f });
+	const int appliedDamage = (std::min)(game.player.health, damage);
+	game.player.health -= appliedDamage;
+	game.damageNumbers.push_back({ std::to_string(blocked ? appliedDamage : damage), game.player.x, game.player.y - 48.0f });
+}
+
+inline void ApplyPlayerHit(GameState& game, int damage, PlayerDirection direction, bool blocked)
+{
+	if (damage < 0)
+	{
+		std::fprintf(stderr, "Invalid player damage %d\n", damage);
+		return;
+	}
+	const int remainingDamage = blocked ? (std::max)(0, damage - Player::blockValue) : damage;
+	ApplyPlayerDamage(game, remainingDamage, blocked);
+	if (blocked)
+	{
+		game.player.blockedAmount = damage - remainingDamage;
+		game.player.blockNoticeRemaining = Player::blockNoticeDuration;
+	}
+	game.player.hitDirection = direction;
+	game.player.hitBlocked = blocked;
+	game.player.hitRemaining = Player::hitDuration;
+	game.player.attacking = false;
+	game.player.moving = false;
 }
 
 // Scales base attack damage by current stamina, returning zero at or below ten percent.

@@ -169,6 +169,7 @@ inline void UpdateMapTransition(GameState& game, float deltaTime)
             game.weather = WeatherState{ game.activeMap.defaultWeather };
             ClearMagicEffects(game.magicEffects);
             game.damageNumbers.clear();
+            game.player.blockNoticeRemaining = 0.0f;
             game.cameraShake = CameraShakeState{};
             game.lastTriggeredEvent = "MapLoaded: " + game.activeMap.id;
         }
@@ -329,6 +330,7 @@ inline void InitializeGameState(GameState& game)
     game.player.attacking = false;
     game.player.attackElapsed = 0.0f;
     game.player.hitRemaining = 0.0f;
+    game.player.blockNoticeRemaining = 0.0f;
     game.lastTriggeredEvent.clear();
     game.pendingMonologue.clear();
     game.monologueOriginalDirection.reset();
@@ -726,6 +728,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
     if (!game.input.sprint) game.player.sprintExhausted = false;
     UpdateMagicEffects(game.magicEffects, deltaTime);
     UpdateDamageNumbers(game.damageNumbers, deltaTime);
+    game.player.blockNoticeRemaining = (std::max)(0.0f, game.player.blockNoticeRemaining - deltaTime);
     UpdateCameraShake(game.cameraShake, deltaTime);
     UpdateWeather(game.weather, deltaTime);
     for (MapObject& object : game.activeMap.objects)

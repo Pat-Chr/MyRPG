@@ -339,10 +339,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
         std::string error;
         const auto name = action == MainMenu::Action::CreateSave ? mainMenu.NewGameName() : activeSaveName;
-        const auto position = getSavePosition(game, name, playtimeSeconds, playtimeComplete);
+        auto position = getSavePosition(game, name, playtimeSeconds, playtimeComplete);
+        position.health = Player::maxHealth;
         const bool saved = action == MainMenu::Action::CreateSave ? saveGameStore.Create(position, id, error) :
             saveGameStore.Save(id, position, error);
         if (!saved) { showSaveGameError(error); return; }
+        game.player.health = position.health;
         activeSave = id;
         activeSaveName = name;
         mainMenu.CloseSaveList();

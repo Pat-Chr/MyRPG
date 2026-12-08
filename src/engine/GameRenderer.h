@@ -775,7 +775,7 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     const std::size_t direction = static_cast<std::size_t>(game.player.direction);
     const std::size_t cardinal = static_cast<std::size_t>(CardinalPlayerDirection(game.player.direction));
     const std::size_t selectedIndex = game.player.hitRemaining > 0.0f
-        ? PlayerHitClip + static_cast<std::size_t>(game.player.hitDirection)
+        ? (game.player.hitBlocked ? PlayerBlockClip : PlayerHitClip) + static_cast<std::size_t>(game.player.hitDirection)
         : game.player.attacking ? 12 + cardinal : game.player.moving ? 4 + direction : cardinal;
     const PlayerAnimation& selected = playerAnimations[selectedIndex];
     if (selected.texture != nullptr)
@@ -1002,8 +1002,20 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     drawResourceBar(staminaY, staminaRatio, static_cast<int>(std::lround(staminaRatio * Player::maxStamina)),
                     static_cast<int>(Player::maxStamina), sf::Color(226, 180, 62));
     const int health = std::clamp(game.player.health, 0, Player::maxHealth);
-    drawResourceBar(staminaY - barHeight - 6.0f, static_cast<float>(health) / Player::maxHealth,
+    const float healthY = staminaY - barHeight - 6.0f;
+    drawResourceBar(healthY, static_cast<float>(health) / Player::maxHealth,
                     health, Player::maxHealth, sf::Color(190, 55, 55));
+    if (fontLoaded && game.player.blockNoticeRemaining > 0.0f)
+    {
+        sf::Text notice(overlayFont, "Blocked " + std::to_string(game.player.blockedAmount), 14);
+        notice.setFillColor(sf::Color(255, 224, 110));
+        notice.setOutlineColor(sf::Color(18, 24, 35));
+        notice.setOutlineThickness(1.0f);
+        const sf::FloatRect bounds = notice.getLocalBounds();
+        notice.setPosition({ 16.0f + barWidth + 10.0f,
+                             healthY + (barHeight - bounds.size.y) * 0.5f - bounds.position.y });
+        target.draw(notice);
+    }
 
     // Map-transition overlay (fade-in or fade-out effect).
     if (game.mapTransition.phase != MapTransitionPhase::None)

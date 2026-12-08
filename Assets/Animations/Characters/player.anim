@@ -147,3 +147,23 @@ animation hit-down
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
 frame 384 2048 128 128
+
+animation block-up
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 0 2176 128 128
+
+animation block-right
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 128 2176 128 128
+
+animation block-left
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 256 2176 128 128
+
+animation block-down
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.25
+frame 384 2176 128 128

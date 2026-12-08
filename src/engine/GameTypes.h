@@ -47,6 +47,11 @@ struct Player
 
 	static constexpr int maxHealth = 50;
 	int health = maxHealth;
+	static constexpr double blockChance = 0.10;
+	static constexpr int blockValue = 5;
+	static constexpr float blockNoticeDuration = 1.5f;
+	int blockedAmount = 0;
+	float blockNoticeRemaining = 0.0f;
 	static constexpr float maxStamina = 100.0f;
 	static constexpr float sprintSpeedMultiplier = 1.65f;
 	static constexpr float staminaDrainPerSecond = 27.0f;
@@ -75,6 +80,7 @@ struct Player
 	static constexpr float hitDuration = 0.25f;
 	float hitRemaining = 0.0f;
 	PlayerDirection hitDirection = PlayerDirection::Down;
+	bool hitBlocked = false;
 };
 
 // Combined movement state from the available input devices.

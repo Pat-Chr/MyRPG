@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <string_view>
 #include <vector>
 
 #include "DamageNumbers.h"
@@ -16,13 +17,14 @@ struct DamageNumberRenderResources
 	static constexpr unsigned int cellWidth = 24;
 	static constexpr unsigned int cellHeight = 36;
 	static constexpr unsigned int characterSize = 24;
+	static constexpr std::string_view characters = "0123456789";
 	sf::RenderTexture atlas;
 	sf::Shader shader;
 	float advance = 0.0f;
 	bool ready = false;
 	std::vector<sf::Vertex> vertices;
 
-	// Builds the digit atlas and shader resources once; leaves ready false if setup fails.
+	// Builds the character atlas and shader resources once; leaves ready false if setup fails.
 	DamageNumberRenderResources()
 	{
 		if (!sf::Shader::isAvailable())
@@ -38,24 +40,24 @@ struct DamageNumberRenderResources
 		sf::Font font;
 		if (!LoadMenuFont(font))
 		{
-			std::fprintf(stderr, "Damage numbers: failed to load digit font.\n");
+			std::fprintf(stderr, "Damage numbers: failed to load font.\n");
 			return;
 		}
-		if (!atlas.resize({ cellWidth * 10, cellHeight }))
+		if (!atlas.resize({ cellWidth * static_cast<unsigned int>(characters.size()), cellHeight }))
 		{
-			std::fprintf(stderr, "Damage numbers: failed to create digit atlas.\n");
+			std::fprintf(stderr, "Damage numbers: failed to create character atlas.\n");
 			return;
 		}
 		atlas.clear(sf::Color::Transparent);
-		for (unsigned int digit = 0; digit < 10; ++digit)
+		for (std::size_t i = 0; i < characters.size(); ++i)
 		{
-			sf::Text text(font, std::to_string(digit), characterSize);
+			sf::Text text(font, std::string(1, characters[i]), characterSize);
 			text.setStyle(sf::Text::Bold);
 			text.setFillColor(sf::Color(255, 224, 110));
 			text.setOutlineColor(sf::Color(40, 22, 10));
 			text.setOutlineThickness(2.0f);
 			const sf::FloatRect bounds = text.getLocalBounds();
-			text.setPosition({ digit * static_cast<float>(cellWidth) + (cellWidth - bounds.size.x) * 0.5f - bounds.position.x,
+			text.setPosition({ static_cast<float>(i) * cellWidth + (cellWidth - bounds.size.x) * 0.5f - bounds.position.x,
 				(cellHeight - bounds.size.y) * 0.5f - bounds.position.y });
 			atlas.draw(text);
 		}
@@ -74,7 +76,7 @@ inline DamageNumberRenderResources& GetDamageNumberRenderResources()
 	return resources;
 }
 
-// Initializes the shared digit atlas before damage numbers need to be drawn.
+// Initializes the shared character atlas before damage numbers need to be drawn.
 inline void PreloadDamageNumberRenderer()
 {
 	GetDamageNumberRenderResources();
@@ -103,9 +105,16 @@ inline void RenderDamageNumbers(sf::RenderTarget& target, const std::vector<Dama
 		const sf::Color timing(255, 255, 255, static_cast<std::uint8_t>(std::lround(remaining * 255.0f)));
 		float x = centerX - textWidth * 0.5f;
 		const float y = centerY - height * 0.5f;
-		for (char digit : number.text)
+		for (char character : number.text)
 		{
-			const float u = (digit - '0') * width;
+			const std::size_t index = DamageNumberRenderResources::characters.find(character);
+			if (index == std::string_view::npos)
+			{
+				std::fprintf(stderr, "Damage numbers: unsupported character '%c'.\n", character);
+				x += resources.advance;
+				continue;
+			}
+			const float u = static_cast<float>(index) * width;
 			const sf::Vertex topLeft({ x, y }, timing, { u, 0 });
 			const sf::Vertex topRight({ x + width, y }, timing, { u + width, 0 });
 			const sf::Vertex bottomLeft({ x, y + height }, timing, { u, height });

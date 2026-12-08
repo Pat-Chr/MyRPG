@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <random>
 #include <utility>
 
 #include "Combat.h"
@@ -18,7 +19,7 @@ inline constexpr float EnemyAttackRangeTolerance = 0.001f;
 inline constexpr float EnemyChaseSpeed = 180.0f;
 inline constexpr float EnemyAggroDuration = 10.0f;
 inline constexpr float EnemyReturnSpeed = 90.0f;
-inline constexpr int EnemyAttackDamage = 5;
+inline constexpr int EnemyAttackDamage = 10;
 
 inline bool IsActiveEnemy(const MapObject& npc)
 {
@@ -168,8 +169,8 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 		npc.npcReturnPath.clear();
 	}
 	if (deltaTime <= 0.0f) return true;
-	npc.npcAggroElapsed += deltaTime;
-	if (npc.npcAggroElapsed >= EnemyAggroDuration)
+	npc.npcAggroElapsed = (std::min)(EnemyAggroDuration, npc.npcAggroElapsed + deltaTime);
+	if (npc.npcAggroElapsed >= EnemyAggroDuration && !IsPlayerInEnemyVision(game.player, npc, game.activeMap))
 	{
 		npc.npcAggro = false;
 		npc.npcAttacking = false;
@@ -196,11 +197,9 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 				IsEnemyMeleePathBlocked(game, npc, dx, dy, distance);
 			if (!blocked && distance <= EnemyAttackRange + EnemyAttackRangeTolerance && forward > 0.0f && side < Player::hitboxSize * 1.5f)
 			{
-				ApplyPlayerDamage(game, EnemyAttackDamage);
-				game.player.hitDirection = npc.npcDirection;
-				game.player.hitRemaining = Player::hitDuration;
-				game.player.attacking = false;
-				game.player.moving = false;
+				static std::mt19937 random(std::random_device{}());
+				const bool playerBlocked = std::bernoulli_distribution(Player::blockChance)(random);
+				ApplyPlayerHit(game, EnemyAttackDamage, npc.npcDirection, playerBlocked);
 			}
 		}
 		if (npc.npcAttackElapsed < duration) return true;
