@@ -295,7 +295,8 @@ inline void UpdateTriggers(GameState& game)
 inline void InitializeFallbackMap(GameState& game)
 {
     game.activeMap.id = "fallback_map";
-    game.activeMap.defaultGroundPath = "Assets/Sprites/Environment/basic_grass.png";
+    game.activeMap.defaultGroundPath = "Assets/Sprites/Environment/Town1/Town1.png";
+    game.activeMap.defaultGroundTile = GroundTile{ 0, 0, 128, 128 };
     game.activeMap.defaultWeather = "none";
     game.activeMap.objects.clear();
     game.activeMap.triggers.clear();
@@ -305,8 +306,9 @@ inline void InitializeFallbackMap(GameState& game)
         MapObjectType::Scenery,
         64.0f,
         64.0f,
-        "Assets/Sprites/Environment/basic_rock.png",
-        true
+        "Assets/Sprites/Environment/Town1/Town1.png",
+        true,
+        true, 768, 384, 128, 128
     });
 
     game.activeMap.triggers.push_back(TriggerZone{

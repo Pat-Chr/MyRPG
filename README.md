@@ -39,7 +39,7 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 - **Pausenmenü** mit `Esc` öffnen und schließen; es bietet `Spiel laden`, `Einstellungen` und `Zum Hauptmenü`. Einstellungen öffnen ein separates Untermenü und führen zurück zum Pausenmenü. `Zum Hauptmenü` fragt vor dem Verwerfen ungespeicherten Fortschritts. **Einstellungen** lassen sich auch direkt im Hauptmenü öffnen. Hoch/Runter wählt VSync, das FPS-Limit (60, 120, 200 oder unbegrenzt), die FPS-Anzeige oder `Controller-Einstellungen`; Links/Rechts, Enter, Leertaste oder ein Linksklick ändern den Wert. Ein Klick schaltet das FPS-Limit zum nächsten Wert weiter. Bei VSync an ist das Limit ausgegraut und nicht auswählbar; der Wert bleibt für VSync aus erhalten. Die FPS-Anzeige ist auch im Release verfügbar. Änderungen werden in `%LOCALAPPDATA%\MyRPG\settings.json` gespeichert und beim Start geladen.
 - **2D-Rendering** mit Spielerfigur, gekacheltem Kartenboden und Kartenobjekten
 - **Kollisionen** mit als solide markierten Kartenobjekten. Nur im Debug-Build zeigt eine ungefüllte Kontur die Spieler-Hitbox. In `src\engine\GameTypes.h` legt `Player::hitboxSize` die Seitenlänge fest; ein positiver `Player::hitboxOffsetY` verschiebt die Hitbox nach unten, ohne das Sprite zu verschieben.
-- **Karten** aus Textdateien im `.map`-Format; enthalten sind Town1 als Startkarte und die Waldkarte `0001_Forest`.
+- **Karten** aus Textdateien im `.map`-Format; Town1 ist die Startkarte und über den südlichen Pfad mit dem Nordeingang von `forest1` verbunden. Dort befindet sich ein aktiver Testgegner. Die Waldkarte verwendet das kompakt angeordnete Spritesheet `Forest1.png`.
 - **Trigger** für Magieeffekte, Wetterwechsel, Screen Shake, Monologe und dynamische Kartenwechsel.
 - **Kartenwechsel** mit Fade-out/Fade-in und pro Trigger festlegbarer Spawn-Position
 - **NPCs**: NPCs können als `npc`-Objekte in Karten platziert, benannt und mit eigenen Laufanimationen versehen werden. Optional bewegen sie sich innerhalb einer im Map-Editor markierten Walking Area; solide NPCs blockieren den Spieler und andere NPCs.
@@ -47,7 +47,7 @@ Das [DesignDocument.md](./DesignDocument.md) beschreibt die technische Architekt
 - **Spieler- und NPC-Animationen**: Laufanimationen in acht Richtungen, Stillstandsanimationen in vier Richtungen und Angriffsanimationen in vier Richtungen werden in `.anim`-Dateien beschrieben. Diagonale Blickrichtungen verwenden im Stillstand die linke bzw. rechte Animation. NPC-Sprites können zusätzlich eine statische Pose und einen `hit`-Clip (0,2 Sekunden) besitzen.
 - **Magieeffekte**: acht automatisch erkannte GPU-Shader-Effekte (Sparkle, Fire, Lightning, Frost, Vortex, Heal, Shockwave und ein bildschirmfüllender Testeffekt) in `Assets/Shaders/Effects/`. `M` startet Sparkle an der Spielerposition; auf Town1 gibt es rechts vom Startpunkt Trigger-Zonen für die Effekte.
 - **Screen Shake**: Ein eigenständiges Trigger-Ereignis erschüttert kurz die Spielwelt. Die Testzone liegt auf Town1 hinter den Magie-Testzonen; Lightning und konfigurierbare Magieeffekte können den Shake zusätzlich auslösen.
-- **Wetter**: Regen, Nebel, Hitze und Schnee als Shader-Effekte in `Assets/Shaders/Weather/`; das Standardwetter ist pro Karte festlegbar und kann über Trigger geändert oder ausgeschaltet werden. Die Waldkarte startet mit Nebel; auf Town1 liegen fünf Wetter-Testzonen.
+- **Wetter**: Regen, Nebel, Hitze und Schnee als Shader-Effekte in `Assets/Shaders/Weather/`; das Standardwetter ist pro Karte festlegbar und kann über Trigger geändert oder ausgeschaltet werden. Auf Town1 liegen fünf Wetter-Testzonen.
 - **Textur-Cache** zur Wiederverwendung geladener Texturen
 - **Kamera und Letterbox-Viewport** mit einer Basisauflösung von 1280 × 960 (4:3); das Seitenverhältnis bleibt beim Ändern der Fenstergröße erhalten
 - **Debug-Anzeigen** für Karten-ID, Position, letztes Ereignis, Raster und Triggerbereiche nur im Debug-Build. Im Release-Build bleiben diese Anzeigen verborgen; die Trigger-Funktion selbst bleibt aktiv.
@@ -155,13 +155,13 @@ MyRPG/
 ├── Assets/
 │   ├── Animations/Characters/     # Spieler- und NPC-Animationen im .anim-Format
 │   ├── Dialogues/                 # UTF-8-JSON-Dialogues für benannte NPCs
-│   ├── Maps/                      # Town1.map (Startkarte) und 0001_Forest.map
+│   ├── Maps/                      # Town1.map (Startkarte) und forest1.map
 │   ├── Shaders/Effects/           # GLSL-Shader der Magieeffekte
 │   ├── Shaders/Weather/           # GLSL-Shader für Regen, Nebel, Hitze und Schnee
 │   ├── Sounds/                    # Klick, Angriff und Schritte als WAV-Dateien
 │   ├── Sprites/
 │   │   ├── Characters/            # Spieler-Spritesheets
-│   │   └── Environment/           # Umgebungs- und Wald-Sprites
+│   │   └── Environment/           # Umgebungs-Spritesheets
 │   ├── UI/                        # Titelbildschirm
 │   └── screenshots/               # README-Bilder, nicht Teil des Game-Builds
 ├── MyRPG.vcxproj                  # Visual-Studio-Projekt und Asset-Kopierschritt
@@ -199,14 +199,13 @@ Beispiel:
 
 ```text
 MAP 02_Dorf_Silberbach
-GROUND Assets/Sprites/Environment/Forest/forest_ground.png
+GROUND Assets/Sprites/Environment/Town1/Town1.png tile=0,0,128,128
 WEATHER rain
-OBJECT rock_01 scenery -192 -64 Assets/Sprites/Environment/Forest/forest_rock.png solid=1
-OBJECT path_01 ground -64 0 Assets/Sprites/Environment/Forest/forest_path.png solid=0
+OBJECT rock_01 scenery -192 -64 Assets/Sprites/Environment/Town1/Town1.png solid=1 tile=768,384,128,128
+OBJECT path_01 ground -64 0 Assets/Sprites/Environment/Town1/Town1.png solid=0 tile=768,0,128,128
 TRIGGER magic_fire 480 672 64 64 magic_fire glow=1
 TRIGGER screen_shake_test 1248 672 64 64 screen_shake glow=1
 TRIGGER clear_weather 544 480 64 64 weather_none glow=1
-TRIGGER north_path_to_forest 936.741455 1359.77417 64 120.705322 Load_0001_Forest glow=0 spawn_x=-246.800049 spawn_y=1056.3999
 ```
 
 `dialogue` lädt `Assets\Dialogues\<Trigger-ID>.json`, beispielsweise für `TRIGGER erster_blick 0 128 64 64 dialogue` die Datei `erster_blick.json`:
