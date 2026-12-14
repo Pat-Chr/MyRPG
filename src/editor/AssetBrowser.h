@@ -1,6 +1,7 @@
 #pragma once
 #include "../BuildConfig.h"
 #ifdef MYRPG_MAP_EDITOR
+#include <SFML/System/String.hpp>
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -31,7 +32,7 @@ public:
 		{
 			const auto path = it->path();
 			const bool folder = it->is_directory(ec);
-			if (ec) { error = "Asset konnte nicht geprueft werden: " + ec.message(); return false; }
+			if (ec) { error = "Asset konnte nicht geprüft werden: " + ec.message(); return false; }
 			const auto localPath = path.lexically_relative(sprites);
 			const bool characterChild = localPath.parent_path() == L"Characters";
 			const bool npcSprite = path.filename().wstring().starts_with(L"NPC_") || path.stem() == L"TrainingDummy1";
@@ -42,7 +43,7 @@ public:
 			else
 			{
 				const bool regular = !folder && it->is_regular_file(ec);
-				if (ec) { error = "Asset konnte nicht geprueft werden: " + ec.message(); return false; }
+				if (ec) { error = "Asset konnte nicht geprüft werden: " + ec.message(); return false; }
 				std::string extension = path.extension().string();
 				std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
 				if (folder || (regular && extension == ".png"))
@@ -52,14 +53,15 @@ public:
 					{
 						const auto local = path.lexically_relative(sprites);
 						const int depth = static_cast<int>(std::distance(local.begin(), local.end())) - 1;
-						const std::string label = local == L"Characters" && folder ? "NPCs" : path.filename().string();
+						const auto utf8Name = sf::String(path.filename().wstring()).toUtf8();
+						const std::string label = local == L"Characters" && folder ? "NPCs" : std::string(utf8Name.begin(), utf8Name.end());
 						entries.push_back({ relative, label, depth, folder });
 					}
-					else std::fprintf(stderr, "Map-Editor: Asset-Pfad enthaelt Leerzeichen: %s\n", relative.c_str());
+					else std::fprintf(stderr, "Map-Editor: Asset-Pfad enthält Leerzeichen: %s\n", relative.c_str());
 				}
 			}
 			it.increment(ec);
-			if (ec) { error = "Sprite-Ordner konnte nicht vollstaendig gelesen werden: " + ec.message(); return false; }
+			if (ec) { error = "Sprite-Ordner konnte nicht vollständig gelesen werden: " + ec.message(); return false; }
 		}
 		std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
 		all = std::move(entries);

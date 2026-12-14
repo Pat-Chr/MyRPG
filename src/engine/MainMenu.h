@@ -4,6 +4,9 @@
 
 #include <cstdio>
 #include <iterator>
+#include <optional>
+#include <string>
+#include <vector>
 
 #include "MenuFont.h"
 #include "SaveGameStore.h"
@@ -334,7 +337,7 @@ private:
 			DrawButton(target, PageButtonBounds(false, resolution), "<", 20, false, HasPreviousPage());
 			DrawButton(target, PageButtonBounds(true, resolution), ">", 20, false, HasNextPage());
 		}
-		DrawButton(target, SaveControlBounds(0, resolution), saving ? "Ueberschreiben" : "Laden", 22, false, SelectedSave() != nullptr);
+		DrawButton(target, SaveControlBounds(0, resolution), saving ? L"Überschreiben" : L"Laden", 22, false, SelectedSave() != nullptr);
 		DrawButton(target, SaveControlBounds(1, resolution), L"Löschen", 22, false, SelectedSave() != nullptr);
 		DrawButton(target, SaveControlBounds(2, resolution), L"Zurück", 22, false);
 		if (saving)
@@ -342,8 +345,8 @@ private:
 			DrawButton(target, NewSaveBounds(resolution), "Neuer Spielstand", 18, false);
 			DrawButton(target, LoadSaveBounds(resolution), "Laden", 18, false, SelectedSave() != nullptr);
 		}
-		sf::Text help(font, saving ? "Enter: Ueberschreiben | N: Neu | L: Laden | Entf: Loeschen | Esc: Zurueck" :
-			"Enter: Laden   |   Entf: Loeschen   |   Esc: Zurueck", 17);
+		sf::Text help(font, saving ? L"Enter: Überschreiben | N: Neu | L: Laden | Entf: Löschen | Esc: Zurück" :
+			L"Enter: Laden   |   Entf: Löschen   |   Esc: Zurück", 17);
 		help.setPosition({ left + 24.0f, 603.0f });
 		target.draw(help);
 	}

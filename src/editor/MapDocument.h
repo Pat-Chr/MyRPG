@@ -69,7 +69,7 @@ public:
 	// Renames a trigger after validating its selection, allowed characters, and uniqueness.
 	bool RenameTrigger(std::size_t index, const std::string& name, std::string& error)
 	{
-		if (index >= map.triggers.size()) { error = "Bitte zuerst eine Triggerzone auswaehlen."; return false; }
+		if (index >= map.triggers.size()) { error = "Bitte zuerst eine Triggerzone auswählen."; return false; }
 		if (name.empty() || !std::all_of(name.begin(), name.end(), [](unsigned char c) {
 			return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
 		})) { error = "Der Triggername darf nur Buchstaben, Ziffern, _ und - enthalten und nicht leer sein."; return false; }
@@ -109,7 +109,7 @@ public:
 		if (!existsOnDisk || !Read(path, contents, error)) return false;
 		if (contents != original)
 		{
-			error = "Die Kartendatei wurde extern geaendert. Bitte erneut oeffnen.";
+			error = "Die Kartendatei wurde extern geändert. Bitte erneut öffnen.";
 			return false;
 		}
 		return true;
@@ -148,7 +148,7 @@ public:
 					(type != "scenery" && type != "ground" && type != "untergrund" && type != "wall" && type != "npc") ||
 					(solid != "solid=0" && solid != "solid=1") || !ids.insert(id).second)
 				{
-					error = "Ungueltige oder nicht unterstuetzte OBJECT-Zeile; die Karte wird nicht bearbeitet.";
+					error = "Ungültige oder nicht unterstützte OBJECT-Zeile; die Karte wird nicht bearbeitet.";
 					return false;
 				}
 				std::string option, decodedName;
@@ -167,7 +167,7 @@ public:
 					else if (type == "npc" && !hasEnemy && TryParseFlag(option, "enemy", flag)) hasEnemy = true;
 					else if (type == "npc" && !hasSavepoint && TryParseFlag(option, "savepoint", flag)) hasSavepoint = true;
 					else if (type == "npc" && !hasHealth && option.starts_with("health=")) hasHealth = true;
-					else { error = "Ungueltige oder nicht unterstuetzte OBJECT-Option; die Karte wird nicht bearbeitet."; return false; }
+					else { error = "Ungültige oder nicht unterstützte OBJECT-Option; die Karte wird nicht bearbeitet."; return false; }
 				}
 				line.objectId = id;
 				++objects;
@@ -180,7 +180,7 @@ public:
 					!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(width) || !std::isfinite(height) ||
 					!triggerIds.insert(id).second)
 				{
-					error = "Ungueltige TRIGGER-Zeile oder doppelte Trigger-ID; die Karte wird nicht bearbeitet.";
+					error = "Ungültige TRIGGER-Zeile oder doppelte Trigger-ID; die Karte wird nicht bearbeitet.";
 					return false;
 				}
 				line.triggerId = line.originalTriggerId = id;
@@ -191,7 +191,7 @@ public:
 		if (!contents.empty() && contents.back() != '\n' && !lines.empty()) lines.back().ending.clear();
 		if (objects != loaded.objects.size() || triggers != loaded.triggers.size())
 		{
-			error = "Objekte oder Trigger konnten nicht vollstaendig geladen werden.";
+			error = "Objekte oder Trigger konnten nicht vollständig geladen werden.";
 			return false;
 		}
 		map = std::move(loaded);
@@ -233,16 +233,16 @@ public:
 	{
 		if (path.empty() || map.id.empty() || map.defaultGroundPath.empty())
 		{
-			error = "Bitte zuerst eine Karte und einen Standardboden auswaehlen.";
+			error = "Bitte zuerst eine Karte und einen Standardboden auswählen.";
 			return false;
 		}
 		std::string current;
 		std::error_code ec;
 		const bool exists = std::filesystem::exists(path, ec);
-		if (ec) { error = "Kartendatei kann nicht geprueft werden: " + ec.message(); return false; }
+		if (ec) { error = "Kartendatei kann nicht geprüft werden: " + ec.message(); return false; }
 		if (exists != existsOnDisk || (exists && (!Read(path, current, error) || current != original)))
 		{
-			if (error.empty()) error = "Die Kartendatei wurde extern geaendert. Bitte erneut oeffnen.";
+			if (error.empty()) error = "Die Kartendatei wurde extern geändert. Bitte erneut öffnen.";
 			return false;
 		}
 		std::string output;
@@ -400,9 +400,9 @@ private:
 	static bool Read(const std::filesystem::path& file, std::string& result, std::string& error)
 	{
 		std::ifstream input(file, std::ios::binary);
-		if (!input) { error = "Datei konnte nicht geoeffnet werden: " + file.string(); return false; }
+		if (!input) { error = "Datei konnte nicht geöffnet werden: " + file.string(); return false; }
 		result.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
-		if (input.bad()) { error = "Datei konnte nicht vollstaendig gelesen werden: " + file.string(); return false; }
+		if (input.bad()) { error = "Datei konnte nicht vollständig gelesen werden: " + file.string(); return false; }
 		return true;
 	}
 	static std::vector<MapObject>::const_iterator Find(const std::vector<MapObject>& objects, const std::string& id)

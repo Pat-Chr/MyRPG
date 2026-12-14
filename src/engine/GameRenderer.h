@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -26,6 +27,20 @@
 #include "GameTypes.h"
 #include "MagicRenderer.h"
 #include "WeatherRenderer.h"
+
+inline constexpr float GameCameraZoom = 4.0f / 3.0f;
+
+inline bool IsMapObjectVisible(const sf::View& view, const Viewport& viewport, const GameState& game, const MapObject& object)
+{
+    constexpr float objectHalfSize = 32.0f;
+    const sf::Vector2f center = view.getCenter();
+    const sf::Vector2f halfSize = view.getSize() * 0.5f;
+    const float relativeX = object.x - game.player.x + game.cameraShake.offsetX + viewport.width * 0.5f - center.x;
+    const float relativeY = object.y - game.player.y + game.cameraShake.offsetY + viewport.height * 0.5f - center.y;
+
+    return relativeX + objectHalfSize >= -halfSize.x && relativeX - objectHalfSize <= halfSize.x &&
+        relativeY + objectHalfSize >= -halfSize.y && relativeY - objectHalfSize <= halfSize.y;
+}
 
 /**
  * @brief Converts world coordinates to screen coordinates.
@@ -422,6 +437,7 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
                             const MapObject& object)
 {
     if (object.type == MapObjectType::Npc && !IsNpcAlive(object)) return;
+    if (object.type != MapObjectType::Npc && !IsMapObjectVisible(target.getView(), viewport, game, object)) return;
     constexpr float objectSize = 64.0f;
     {
         const sf::Vector2f screenPos = WorldToScreen(object.x, object.y, game, viewport);
@@ -765,10 +781,9 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         }
     }
     const bool renderHeat = heatRequested && heatSceneReady && sceneSize == attemptedHeatSize;
-    constexpr float cameraZoom = 4.0f / 3.0f;
     sf::View worldView;
-    worldView.setSize({ static_cast<float>(viewport.width) / cameraZoom,
-                        static_cast<float>(viewport.height) / cameraZoom });
+    worldView.setSize({ static_cast<float>(viewport.width) / GameCameraZoom,
+                        static_cast<float>(viewport.height) / GameCameraZoom });
     worldView.setCenter({ static_cast<float>(viewport.width) * 0.5f,
                           static_cast<float>(viewport.height) * 0.5f });
     worldView.setViewport(renderHeat ? sf::FloatRect{ { 0.0f, 0.0f }, { 1.0f, 1.0f } } : windowViewport);

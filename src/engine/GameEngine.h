@@ -8,6 +8,7 @@
 #include <random>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "AnimationLoader.h"
 #include "EnemyAI.h"
@@ -461,7 +462,7 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
         if (npc.walkingCells.empty())
         {
             error = "Der NPC '" + npc.id + "' blockiert die gespeicherte Spielerposition. In der geladenen Karte " +
-                mapPath + " sind fuer diesen NPC keine Walking-Area-Felder gespeichert.";
+                mapPath + " sind für diesen NPC keine Walking-Area-Felder gespeichert.";
             return false;
         }
         for (const WalkingCell& cell : npc.walkingCells)
@@ -502,7 +503,7 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
         std::set<CellKey> visited;
         if (!assign(assign, i, visited))
         {
-            error = "Die gespeicherte Spielerposition wird von mehreren NPCs blockiert. Fuer NPC '" +
+            error = "Die gespeicherte Spielerposition wird von mehreren NPCs blockiert. Für NPC '" +
                 restored.activeMap.objects[blockingNpcs[i]].id + "' und die anderen NPCs stehen in " + mapPath +
                 " nicht genug unterschiedliche freie Walking-Area-Felder zur Verfuegung.";
             return false;
