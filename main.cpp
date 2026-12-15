@@ -95,8 +95,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     if (!settingsStore.Load(settings, settingsError))
     {
         std::fprintf(stderr, "Failed to load settings: %s\n", settingsError.c_str());
-        const std::string message = settingsError + "\nStandardeinstellungen werden verwendet. Die Datei wird nicht ueberschrieben.";
-        MessageBoxA(window.getNativeHandle(), message.c_str(), "MyRPG - Einstellungen", MB_OK | MB_ICONERROR);
+        const std::wstring message = sf::String::fromUtf8(settingsError.begin(), settingsError.end()).toWideString() +
+            L"\nStandardeinstellungen werden verwendet. Die Datei wird nicht überschrieben.";
+        MessageBoxW(window.getNativeHandle(), message.c_str(), L"MyRPG - Einstellungen", MB_OK | MB_ICONERROR);
     }
     SettingsMenu settingsMenu;
     settingsMenu.ApplySettings(settings, window);
@@ -105,7 +106,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     MainMenu mainMenu;
     if (!mainMenu.Load())
     {
-        MessageBoxW(window.getNativeHandle(), L"Der Titelbildschirm oder die Menueschrift konnte nicht geladen werden.",
+        MessageBoxW(window.getNativeHandle(), L"Der Titelbildschirm oder die Menüschrift konnte nicht geladen werden.",
                     L"MyRPG", MB_OK | MB_ICONERROR);
         return 1;
     }
@@ -140,7 +141,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     const auto showSaveGameError = [&](const std::string& error)
     {
         std::fprintf(stderr, "Savegame: %s\n", error.c_str());
-        MessageBoxA(window.getNativeHandle(), error.c_str(), "MyRPG - Spielstand", MB_OK | MB_ICONERROR);
+        const std::wstring wideError = sf::String::fromUtf8(error.begin(), error.end()).toWideString();
+        MessageBoxW(window.getNativeHandle(), wideError.c_str(), L"MyRPG - Spielstand", MB_OK | MB_ICONERROR);
         frameClock.restart();
         playtimeClock.restart();
     };
@@ -174,7 +176,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         const int choice = MessageBoxW(window.getNativeHandle(), question.c_str(), L"MyRPG - Spielstand löschen",
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
         frameClock.restart();
-        if (choice == 0) { showSaveGameError("Die Loeschbestaetigung konnte nicht angezeigt werden."); return; }
+        if (choice == 0) { showSaveGameError("Die Löschbestätigung konnte nicht angezeigt werden."); return; }
         if (choice != IDYES) return;
         std::string error;
         if (!saveGameStore.Delete(id, error)) { showSaveGameError(error); return; }
@@ -189,7 +191,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         SaveGamePosition position;
         std::string error;
         if (!saveGameStore.Load(id, position, error) ||
-            !TryRestorePlayerPosition(game, (std::filesystem::path(L"Assets\\Maps") / position.mapFile).generic_string(),
+            !TryRestorePlayerPosition(game, (std::filesystem::path(L"Assets/Maps") / position.mapFile).generic_string(),
                 position.x, position.y, error))
         {
             showSaveGameError(error);
@@ -211,7 +213,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
         else
         {
-            MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer das Einstellungsmenue konnte nicht geladen werden.",
+            MessageBoxW(window.getNativeHandle(), L"Die Schrift für das Einstellungsmenü konnte nicht geladen werden.",
                         L"MyRPG", MB_OK | MB_ICONERROR);
             frameClock.restart();
             playtimeClock.restart();
@@ -226,7 +228,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
         else
         {
-            MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer das Pausenmenue konnte nicht geladen werden.",
+            MessageBoxW(window.getNativeHandle(), L"Die Schrift für das Pausenmenü konnte nicht geladen werden.",
                         L"MyRPG", MB_OK | MB_ICONERROR);
             frameClock.restart();
             playtimeClock.restart();
@@ -312,7 +314,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 L"MyRPG - Spielstand laden", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
             frameClock.restart();
             playtimeClock.restart();
-            if (choice == 0) { showSaveGameError("Die Ladebestaetigung konnte nicht angezeigt werden."); return; }
+            if (choice == 0) { showSaveGameError("Die Ladebestätigung konnte nicht angezeigt werden."); return; }
             if (choice == IDYES && loadSelectedSave()) saveListOpen = false;
             return;
         }
@@ -330,7 +332,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             const int choice = MessageBoxW(window.getNativeHandle(), question.c_str(), L"MyRPG - Spielstand überschreiben",
                 MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
             frameClock.restart();
-            if (choice == 0) { showSaveGameError("Die Ueberschreibbestaetigung konnte nicht angezeigt werden."); return; }
+            if (choice == 0) { showSaveGameError("Die Überschreibbestätigung konnte nicht angezeigt werden."); return; }
             if (choice != IDYES) return;
         }
         if (IsSolidObjectBlockingPosition(game, game.player.x, game.player.y))
@@ -401,7 +403,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                  !settingsStore.Save(settingsMenu.GetSettings(), settingsError))
         {
             std::fprintf(stderr, "Failed to save settings: %s\n", settingsError.c_str());
-            MessageBoxA(window.getNativeHandle(), settingsError.c_str(), "MyRPG - Einstellungen", MB_OK | MB_ICONERROR);
+            const std::wstring wideError = sf::String::fromUtf8(settingsError.begin(), settingsError.end()).toWideString();
+            MessageBoxW(window.getNativeHandle(), wideError.c_str(), L"MyRPG - Einstellungen", MB_OK | MB_ICONERROR);
             frameClock.restart();
         }
     };
@@ -445,7 +448,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             {
                 pendingSavepoint = false;
                 if (dialogue.OpenSaveChoice(savepointSpeaker)) return;
-                showSaveGameError("Der Speicherpunkt-Dialog konnte nicht geoeffnet werden.");
+                showSaveGameError("Der Speicherpunkt-Dialog konnte nicht geöffnet werden.");
             }
             pendingSavepoint = false;
             EndPlayerMonologue(game);
@@ -620,7 +623,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         if (!LoadNpcGreeting(npc->npcName, greeting, error))
                         {
                             std::fprintf(stderr, "NPC dialogue: %s\n", error.c_str());
-                            const std::wstring message = L"Dialogue fuer „" +
+                            const std::wstring message = L"Dialogue für „" +
                                 sf::String::fromUtf8(npc->npcName.begin(), npc->npcName.end()).toWideString() +
                                 L"“: " + sf::String::fromUtf8(error.begin(), error.end()).toWideString();
                             soundEffects.UpdateFootsteps(false, false);
@@ -642,7 +645,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         else
                         {
                             soundEffects.UpdateFootsteps(false, false);
-                            MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer den Dialogue konnte nicht geladen werden.",
+                            MessageBoxW(window.getNativeHandle(), L"Die Schrift für den Dialogue konnte nicht geladen werden.",
                                         L"MyRPG", MB_OK | MB_ICONERROR);
                             frameClock.restart();
                             playtimeClock.restart();
@@ -739,7 +742,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 if (!LoadTriggerMonologue(name, paragraphs, error))
                 {
                     std::fprintf(stderr, "Trigger dialogue '%s': %s\n", name.c_str(), error.c_str());
-                    const std::wstring message = L"Dialogue fuer Trigger " +
+                    const std::wstring message = L"Dialogue für Trigger " +
                         sf::String::fromUtf8(name.begin(), name.end()).toWideString() + L": " +
                         sf::String::fromUtf8(error.begin(), error.end()).toWideString();
                     soundEffects.UpdateFootsteps(false, false);
@@ -754,7 +757,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 else
                 {
                     soundEffects.UpdateFootsteps(false, false);
-                    MessageBoxW(window.getNativeHandle(), L"Die Schrift fuer den Dialogue konnte nicht geladen werden.",
+                    MessageBoxW(window.getNativeHandle(), L"Die Schrift für den Dialogue konnte nicht geladen werden.",
                                 L"MyRPG", MB_OK | MB_ICONERROR);
                     frameClock.restart();
                     playtimeClock.restart();

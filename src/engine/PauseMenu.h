@@ -108,17 +108,17 @@ public:
 			target.draw(label);
 		}
 
-		sf::Text instructions(font, "Hoch / Runter: Auswahl; Enter / Klick: Auswaehlen\nEsc: Zurueck zum Spiel", 17);
+		sf::Text instructions(font, L"Hoch / Runter: Auswahl; Enter / Klick: Auswählen\nEsc: Zurück zum Spiel", 17);
 		instructions.setPosition({ width * 0.5f - 180.0f, height * 0.5f + 112.0f });
 		target.draw(instructions);
 	}
 
 private:
-	struct MenuButton { const char* label; Action action; };
+	struct MenuButton { const wchar_t* label; Action action; };
 	static constexpr std::array<MenuButton, 3> Buttons = {{
-		{ "Spiel laden", Action::Load },
-		{ "Einstellungen", Action::Settings },
-		{ "Zum Hauptmenue", Action::MainMenu }
+		{ L"Spiel laden", Action::Load },
+		{ L"Einstellungen", Action::Settings },
+		{ L"Zum Hauptmenü", Action::MainMenu }
 	}};
 
 	static sf::FloatRect ButtonBounds(std::size_t index, sf::Vector2u resolution)

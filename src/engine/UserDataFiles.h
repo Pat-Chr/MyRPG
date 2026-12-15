@@ -58,7 +58,7 @@ namespace UserDataFiles
 		if (!output)
 		{
 			std::filesystem::remove(temporaryPath, ec);
-			error = "Die Datei konnte nicht vollstaendig geschrieben werden.";
+			error = "Die Datei konnte nicht vollständig geschrieben werden.";
 			return false;
 		}
 		const DWORD flags = MOVEFILE_WRITE_THROUGH | (replaceExisting ? MOVEFILE_REPLACE_EXISTING : 0);

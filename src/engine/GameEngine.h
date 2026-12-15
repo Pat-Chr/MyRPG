@@ -8,6 +8,7 @@
 #include <random>
 #include <set>
 #include <utility>
+#include <vector>
 
 #include "AnimationLoader.h"
 #include "EnemyAI.h"
@@ -295,7 +296,8 @@ inline void UpdateTriggers(GameState& game)
 inline void InitializeFallbackMap(GameState& game)
 {
     game.activeMap.id = "fallback_map";
-    game.activeMap.defaultGroundPath = "Assets/Sprites/Environment/basic_grass.png";
+    game.activeMap.defaultGroundPath = "Assets/Sprites/Environment/Town1/Town1.png";
+    game.activeMap.defaultGroundTile = GroundTile{ 0, 0, 128, 128 };
     game.activeMap.defaultWeather = "none";
     game.activeMap.objects.clear();
     game.activeMap.triggers.clear();
@@ -305,8 +307,9 @@ inline void InitializeFallbackMap(GameState& game)
         MapObjectType::Scenery,
         64.0f,
         64.0f,
-        "Assets/Sprites/Environment/basic_rock.png",
-        true
+        "Assets/Sprites/Environment/Town1/Town1.png",
+        true,
+        true, 768, 384, 128, 128
     });
 
     game.activeMap.triggers.push_back(TriggerZone{
@@ -459,7 +462,7 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
         if (npc.walkingCells.empty())
         {
             error = "Der NPC '" + npc.id + "' blockiert die gespeicherte Spielerposition. In der geladenen Karte " +
-                mapPath + " sind fuer diesen NPC keine Walking-Area-Felder gespeichert.";
+                mapPath + " sind für diesen NPC keine Walking-Area-Felder gespeichert.";
             return false;
         }
         for (const WalkingCell& cell : npc.walkingCells)
@@ -500,7 +503,7 @@ inline bool TryResolvePlayerPositionCollisions(GameState& restored, const std::s
         std::set<CellKey> visited;
         if (!assign(assign, i, visited))
         {
-            error = "Die gespeicherte Spielerposition wird von mehreren NPCs blockiert. Fuer NPC '" +
+            error = "Die gespeicherte Spielerposition wird von mehreren NPCs blockiert. Für NPC '" +
                 restored.activeMap.objects[blockingNpcs[i]].id + "' und die anderen NPCs stehen in " + mapPath +
                 " nicht genug unterschiedliche freie Walking-Area-Felder zur Verfuegung.";
             return false;

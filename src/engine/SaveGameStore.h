@@ -87,7 +87,7 @@ public:
 		std::ifstream input(path, std::ios::binary);
 		if (!input)
 		{
-			error = "Der Spielstand konnte nicht geoeffnet werden.";
+			error = "Der Spielstand konnte nicht geöffnet werden.";
 			return false;
 		}
 
@@ -100,7 +100,7 @@ public:
 			!document.contains("y") || !ReadCoordinate(document["y"], loaded.y) ||
 			(document.contains("name") && !document["name"].is_string()))
 		{
-			error = "Der Spielstand ist beschaedigt oder hat ein nicht unterstuetztes Format.";
+			error = "Der Spielstand ist beschädigt oder hat ein nicht unterstütztes Format.";
 			return false;
 		}
 		if (document.contains("playtime_seconds"))
@@ -110,7 +110,7 @@ public:
 				field.get<double>() < 0.0 || field.get<double>() > MaxPlaytimeSeconds ||
 				(document.contains("playtime_complete") && !document["playtime_complete"].is_boolean()))
 			{
-				error = "Der Spielstand enthaelt eine ungueltige Spielzeit.";
+				error = "Der Spielstand enthält eine ungültige Spielzeit.";
 				return false;
 			}
 			loaded.playtimeSeconds = field.get<double>();
@@ -118,7 +118,7 @@ public:
 		}
 		else if (document.contains("playtime_complete"))
 		{
-			error = "Der Spielstand enthaelt eine ungueltige Spielzeit.";
+			error = "Der Spielstand enthält eine ungültige Spielzeit.";
 			return false;
 		}
 		if (document.contains("health"))
@@ -126,7 +126,7 @@ public:
 			const auto& field = document["health"];
 			if (!field.is_number_integer() || field < 0 || field > Player::maxHealth)
 			{
-				error = "Der Spielstand enthaelt ungueltige Lebenspunkte.";
+				error = "Der Spielstand enthält ungültige Lebenspunkte.";
 				return false;
 			}
 			loaded.health = field.get<int>();
@@ -135,7 +135,7 @@ public:
 		if (document.contains("name")) loaded.name = document["name"].get<std::string>();
 		if (!IsMapFileName(loaded.mapFile))
 		{
-			error = "Der Spielstand enthaelt einen ungueltigen Kartendateinamen.";
+			error = "Der Spielstand enthält einen ungültigen Kartendateinamen.";
 			return false;
 		}
 		position = std::move(loaded);
@@ -173,7 +173,7 @@ public:
 		if (!DeleteFileW(path.c_str()))
 		{
 			const DWORD code = GetLastError();
-			error = "Der Spielstand konnte nicht geloescht werden (Windows-Fehler " + std::to_string(code) + ").";
+			error = "Der Spielstand konnte nicht gelöscht werden (Windows-Fehler " + std::to_string(code) + ").";
 			return false;
 		}
 		return true;
@@ -184,7 +184,7 @@ private:
 	{
 		if (position.health < 0 || position.health > Player::maxHealth)
 		{
-			error = "Die aktuellen Lebenspunkte koennen nicht gespeichert werden.";
+			error = "Die aktuellen Lebenspunkte können nicht gespeichert werden.";
 			return false;
 		}
 		if (!IsMapFileName(position.mapFile) || !std::isfinite(position.x) || !std::isfinite(position.y) ||

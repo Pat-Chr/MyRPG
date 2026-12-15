@@ -23,10 +23,10 @@ inline bool ResolveDialoguePath(const std::string& name, std::filesystem::path& 
 	if (filename.find_first_of(L"<>:\"/\\|?*") != std::wstring::npos ||
 		filename.find_first_of(L"\r\n\t") != std::wstring::npos || filename == L"." || filename == L"..")
 	{
-		error = "Der Name ist kein gueltiger Dialogue-Dateiname.";
+		error = "Der Name ist kein gültiger Dialogue-Dateiname.";
 		return false;
 	}
-	path = std::filesystem::path(L"Assets\\Dialogues") / (filename + L".json");
+	path = std::filesystem::path(L"Assets/Dialogues") / (filename + L".json");
 	return true;
 }
 
@@ -47,14 +47,14 @@ inline bool LoadDialogueParagraphs(const std::string& name, const std::string& s
 	}
 	if (ec)
 	{
-		error = "Die Dialoguedatei konnte nicht geprueft werden: " + ec.message();
+		error = "Die Dialoguedatei konnte nicht geprüft werden: " + ec.message();
 		return false;
 	}
 
 	std::ifstream input(path, std::ios::binary);
 	if (!input)
 	{
-		error = "Die Dialoguedatei konnte nicht geoeffnet werden.";
+		error = "Die Dialoguedatei konnte nicht geöffnet werden.";
 		return false;
 	}
 	const auto document = nlohmann::json::parse(input, nullptr, false);

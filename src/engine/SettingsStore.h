@@ -25,8 +25,8 @@ enum class ControllerAction : std::size_t
 };
 
 inline constexpr std::array<const char*, static_cast<std::size_t>(ControllerAction::Count)> controllerActionNames{
-	"Hoch", "Runter", "Links", "Rechts", "Sprint", "Schlag", "Interaktion / Bestaetigen",
-	"Magie", "Pause / Zurueck", "Spielstand loeschen", "Neuer Spielstand", "Spielstand laden"
+	"Hoch", "Runter", "Links", "Rechts", "Sprint", "Schlag", "Interaktion / Bestätigen",
+	"Magie", "Pause / Zurück", "Spielstand löschen", "Neuer Spielstand", "Spielstand laden"
 };
 
 struct ControllerAxisBinding
@@ -70,7 +70,7 @@ public:
 		const bool exists = std::filesystem::exists(path, ec);
 		if (ec)
 		{
-			error = "Die Einstellungsdatei konnte nicht geprueft werden: " + ec.message();
+			error = "Die Einstellungsdatei konnte nicht geprüft werden: " + ec.message();
 			return false;
 		}
 		if (!exists)
@@ -82,7 +82,7 @@ public:
 		std::ifstream input(path, std::ios::binary);
 		if (!input)
 		{
-			error = "Die Einstellungsdatei konnte nicht geoeffnet werden.";
+			error = "Die Einstellungsdatei konnte nicht geöffnet werden.";
 			return false;
 		}
 
@@ -92,12 +92,12 @@ public:
 		}
 		catch (const nlohmann::json::parse_error& exception)
 		{
-			error = std::string("Ungueltige Einstellungsdatei: ") + exception.what();
+			error = std::string("Ungültige Einstellungsdatei: ") + exception.what();
 			return false;
 		}
 		if (input.bad())
 		{
-			error = "Die Einstellungsdatei konnte nicht vollstaendig gelesen werden.";
+			error = "Die Einstellungsdatei konnte nicht vollständig gelesen werden.";
 			return false;
 		}
 		if (!document.is_object() || !document.contains("version") ||
@@ -110,7 +110,7 @@ public:
 #endif
 			)
 		{
-			error = "Die Einstellungsdatei hat ein ungueltiges oder nicht unterstuetztes Format.";
+			error = "Die Einstellungsdatei hat ein ungültiges oder nicht unterstütztes Format.";
 			return false;
 		}
 		const auto& fps = document["fps_limit"];
@@ -118,12 +118,12 @@ public:
 			[&fps](unsigned int value) { return fps == value; });
 		if (found == GameSettings::fpsLimits.end())
 		{
-			error = "Die Einstellungsdatei enthaelt ein ungueltiges FPS-Limit.";
+			error = "Die Einstellungsdatei enthält ein ungültiges FPS-Limit.";
 			return false;
 		}
 		if (document.contains("controller_enabled") && !document["controller_enabled"].is_boolean())
 		{
-			error = "Die Einstellungsdatei enthaelt eine ungueltige Controller-Einstellung.";
+			error = "Die Einstellungsdatei enthält eine ungültige Controller-Einstellung.";
 			return false;
 		}
 		auto buttons = settings.controllerButtons;
@@ -132,20 +132,20 @@ public:
 			const auto& saved = document["controller_buttons"];
 			if (!saved.is_array() || saved.size() != buttons.size())
 			{
-				error = "Die Einstellungsdatei enthaelt eine ungueltige Controller-Belegung.";
+				error = "Die Einstellungsdatei enthält eine ungültige Controller-Belegung.";
 				return false;
 			}
 			for (std::size_t i = 0; i < buttons.size(); ++i)
 			{
 				if (!saved[i].is_number_integer() || saved[i] < -1 || saved[i] >= sf::Joystick::ButtonCount)
 				{
-					error = "Die Einstellungsdatei enthaelt eine ungueltige Controller-Taste.";
+					error = "Die Einstellungsdatei enthält eine ungültige Controller-Taste.";
 					return false;
 				}
 				buttons[i] = saved[i].get<int>();
 				if (buttons[i] >= 0 && std::find(buttons.begin(), buttons.begin() + i, buttons[i]) != buttons.begin() + i)
 				{
-					error = "Die Einstellungsdatei enthaelt doppelte Controller-Tasten.";
+					error = "Die Einstellungsdatei enthält doppelte Controller-Tasten.";
 					return false;
 				}
 			}
@@ -156,7 +156,7 @@ public:
 			const auto& saved = document["controller_axes"];
 			if (!saved.is_array() || saved.size() != axes.size())
 			{
-				error = "Die Einstellungsdatei enthaelt eine ungueltige Controller-Achsenbelegung.";
+				error = "Die Einstellungsdatei enthält eine ungültige Controller-Achsenbelegung.";
 				return false;
 			}
 			for (std::size_t i = 0; i < axes.size(); ++i)
@@ -168,13 +168,13 @@ public:
 					!entry.contains("direction") || !entry["direction"].is_number_integer() ||
 					(entry["direction"] != -1 && entry["direction"] != 1) || buttons[i] >= 0)
 				{
-					error = "Die Einstellungsdatei enthaelt eine ungueltige Controller-Achse.";
+					error = "Die Einstellungsdatei enthält eine ungültige Controller-Achse.";
 					return false;
 				}
 				axes[i] = ControllerAxisBinding{ static_cast<sf::Joystick::Axis>(entry["axis"].get<int>()), entry["direction"].get<int>() };
 				if (std::find(axes.begin(), axes.begin() + i, axes[i]) != axes.begin() + i)
 				{
-					error = "Die Einstellungsdatei enthaelt doppelte Controller-Achsen.";
+					error = "Die Einstellungsdatei enthält doppelte Controller-Achsen.";
 					return false;
 				}
 			}
@@ -191,7 +191,7 @@ public:
 				!validNumber("vendor_id", 65535u) || !validNumber("product_id", 65535u) ||
 				!validNumber("occurrence", sf::Joystick::Count - 1))
 			{
-				error = "Die Einstellungsdatei enthaelt ein ungueltiges Controller-Geraet.";
+				error = "Die Einstellungsdatei enthält ein ungültiges Controller-Gerät.";
 				return false;
 			}
 			device = ControllerDeviceId{ saved["vendor_id"].get<unsigned int>(), saved["product_id"].get<unsigned int>(),

@@ -3,7 +3,9 @@
 #include "SettingsStore.h"
 
 #include <SFML/Window/Event.hpp>
+#include <array>
 #include <optional>
+#include <vector>
 
 class ControllerInput
 {

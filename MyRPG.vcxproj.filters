@@ -982,4 +982,9 @@
     <None Include="Assets\Shaders\Weather\snow.frag" />
     <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
   </ItemGroup>
+  <ItemGroup>
+    <Text Include="session-state\files\bounce_check.txt" />
+    <Text Include="session-state\files\damage_bonus_check.txt" />
+    <Text Include="session-state\files\health_bar_check.txt" />
+  </ItemGroup>
 </Project>

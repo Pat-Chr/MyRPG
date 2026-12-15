@@ -3,9 +3,12 @@
 #include <Windows.h>
 #include <SFML/Graphics.hpp>
 
+#include <array>
 #include <cmath>
 #include <iterator>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "ControllerInput.h"
 #include "MenuFont.h"
@@ -264,28 +267,28 @@ public:
 				else if (index == 1) label = GameSettings::fpsLimits[fpsLimitIndex] == 0u ? "FPS-Limit: Unbegrenzt" : "FPS-Limit: " + std::to_string(GameSettings::fpsLimits[fpsLimitIndex]);
 				else if (index == 2) label = showFps ? "FPS-Anzeige: An" : "FPS-Anzeige: Aus";
 				else if (index == 3) label = "Controller-Einstellungen ...";
-				else label = openedFromMainMenu || openedFromPauseMenu ? "Zurueck" : "Zum Hauptmenue";
+				else label = openedFromMainMenu || openedFromPauseMenu ? "Zurück" : "Zum Hauptmenü";
 			}
 			else if (index == 0) label = controllerEnabled ? "Controller: An" : "Controller: Aus";
 			else if (index == 1)
 			{
 				const auto active = ControllerInput::ActiveJoystick(GetSettings());
-				if (!controllerDevice) label = active ? "Geraet: Automatisch (verbunden)" : "Geraet: Automatisch (kein Geraet)";
+				if (!controllerDevice) label = active ? "Gerät: Automatisch (verbunden)" : "Gerät: Automatisch (kein Gerät)";
 				else
 				{
 					sf::String name = sf::String::fromUtf8(controllerDevice->name.begin(), controllerDevice->name.end());
 					if (name.getSize() > 25) name = name.substring(0, 25) + "...";
 					const auto utf8 = name.toUtf8();
-					label = "Geraet: " + std::string(utf8.begin(), utf8.end()) + " #" + std::to_string(controllerDevice->occurrence + 1) +
+					label = "Gerät: " + std::string(utf8.begin(), utf8.end()) + " #" + std::to_string(controllerDevice->occurrence + 1) +
 						(active ? "" : " (nicht verbunden)");
 				}
 			}
-			else if (index == ControllerRowCount - 1) label = "Zurueck";
+			else if (index == ControllerRowCount - 1) label = "Zurück";
 			else
 			{
 				const auto action = static_cast<std::size_t>(index - 2);
 				std::string value;
-				if (binding && selected == index) value = action < controllerDirectionCount ? "Taste / Richtung betaetigen ..." : "Taste druecken ...";
+				if (binding && selected == index) value = action < controllerDirectionCount ? "Taste / Richtung betätigen ..." : "Taste drücken ...";
 				else if (action < controllerAxes.size() && controllerAxes[action])
 				{
 					static constexpr std::array<const char*, sf::Joystick::AxisCount> names{ "X", "Y", "Z", "R", "U", "V", "PovX", "PovY" };
@@ -303,10 +306,10 @@ public:
 		}
 
 		sf::Text instructions(font, controllerMenu ?
-			"Hoch / Runter: Auswahl; Enter / Klick: Aendern\nRichtung: Taste, Stick oder Steuerkreuz; Esc: Zurueck" :
+			L"Hoch / Runter: Auswahl; Enter / Klick: Ändern\nRichtung: Taste, Stick oder Steuerkreuz; Esc: Zurück" :
 			(openedFromMainMenu || openedFromPauseMenu ?
-			"Hoch / Runter: Auswahl; Links / Rechts: Aendern\nEnter / Leertaste / Klick: Auswaehlen\nEsc: Zurueck zum uebergeordneten Menue" :
-			"Hoch / Runter: Auswahl; Links / Rechts: Aendern\nEnter / Leertaste / Klick: Auswaehlen\nEsc: Zurueck zum Spiel"), 18);
+			L"Hoch / Runter: Auswahl; Links / Rechts: Ändern\nEnter / Leertaste / Klick: Auswählen\nEsc: Zurück zum übergeordneten Menü" :
+			L"Hoch / Runter: Auswahl; Links / Rechts: Ändern\nEnter / Leertaste / Klick: Auswählen\nEsc: Zurück zum Spiel"), 18);
 		instructions.setPosition({ width * 0.5f - 280.0f, height * 0.5f + panelHeight * 0.5f - 75.0f });
 		target.draw(instructions);
 	}
