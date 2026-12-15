@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <random>
 
 #include "AnimationLoader.h"
 #include "GameTypes.h"
@@ -76,6 +77,13 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool ful
 	if (damage > 0)
 	{
 		if (!npc.infiniteHealth) npc.health = (std::max)(0, npc.health - damage);
+		if (!IsNpcAlive(npc))
+		{
+			static std::mt19937 random(std::random_device{}());
+			const int coins = RollEnemyCoinDrop(random);
+			if (coins > 0)
+				game.coinDrops.push_back({ npc.x, Player::HitboxCenterY(npc.y), coins });
+		}
 		const NpcAnimations* animations = GetNpcAnimations(npc.spritePath);
 		npc.hitRemaining = animations && (*animations)[NpcHitClip]
 			? (*animations)[NpcHitClip]->frameDuration * static_cast<float>((*animations)[NpcHitClip]->frames.size()) : 0.2f;

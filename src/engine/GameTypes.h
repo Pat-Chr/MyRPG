@@ -3,11 +3,13 @@
 #include "../BuildConfig.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "CoinDrops.h"
 #include "DamageNumbers.h"
 #include "MagicEffects.h"
 #include "Weather.h"
@@ -47,6 +49,7 @@ struct Player
 
 	static constexpr int maxHealth = 50;
 	int health = maxHealth;
+	std::uint64_t coins = 0;
 	static constexpr double blockChance = 0.10;
 	static constexpr int blockValue = 5;
 	static constexpr float blockNoticeDuration = 1.5f;
@@ -172,6 +175,7 @@ struct MapObject
 	bool npcAttacking = false;
 	float npcAttackElapsed = 0.0f;
 	int health = 100;
+	int level = 1;
 	bool infiniteHealth = false;
 	bool passive = true;
 	bool enemy = false;
@@ -310,6 +314,8 @@ struct GameState
 	MagicEffects magicEffects;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
+	std::vector<CoinDrop> coinDrops;
+	std::vector<CoinPickupNotice> coinPickupNotices;
 	float healthWarningTime = 0.0f;
 	std::size_t enemyHits = 0;
 };

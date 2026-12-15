@@ -21,6 +21,7 @@ struct SaveGamePosition
 	std::optional<double> playtimeSeconds;
 	bool playtimeComplete = false;
 	int health = Player::maxHealth;
+	std::uint64_t coins = 0;
 };
 
 struct SaveGameSlot
@@ -131,6 +132,16 @@ public:
 			}
 			loaded.health = field.get<int>();
 		}
+		if (document.contains("coins"))
+		{
+			const auto& field = document["coins"];
+			if (!field.is_number_integer() || (!field.is_number_unsigned() && field.get<std::int64_t>() < 0))
+			{
+				error = "Der Spielstand enthält eine ungültige Münzanzahl.";
+				return false;
+			}
+			loaded.coins = field.get<std::uint64_t>();
+		}
 		loaded.mapFile = document["map"].get<std::string>();
 		if (document.contains("name")) loaded.name = document["name"].get<std::string>();
 		if (!IsMapFileName(loaded.mapFile))
@@ -197,7 +208,7 @@ private:
 		std::filesystem::path path;
 		if (!ResolveSlot(id, path, error)) return false;
 		nlohmann::json document{ { "version", Version }, { "map", position.mapFile },
-			{ "x", position.x }, { "y", position.y }, { "health", position.health } };
+			{ "x", position.x }, { "y", position.y }, { "health", position.health }, { "coins", position.coins } };
 		if (!position.name.empty()) document["name"] = position.name;
 		if (position.playtimeSeconds)
 		{

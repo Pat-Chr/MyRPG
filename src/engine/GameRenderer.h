@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "AnimationLoader.h"
+#include "CoinDropRenderer.h"
 #include "Combat.h"
 #include "DamageNumberRenderer.h"
 #include "EnemyAI.h"
@@ -827,6 +828,8 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
 #ifdef _DEBUG
     RenderTriggerDebug(target, viewport, game);
 #endif
+    for (const CoinDrop& drop : game.coinDrops)
+        RenderCoinDrop(target, drop, WorldToScreen(drop.x, drop.y, game, viewport));
 
     const auto renderPlayer = [&]()
     {
@@ -1013,6 +1016,32 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         return false;
     }();
 
+    if (fontLoaded)
+    {
+        for (std::size_t i = 0; i < game.coinPickupNotices.size(); ++i)
+        {
+            const CoinPickupNotice& notice = game.coinPickupNotices[i];
+            const float progress = std::clamp(notice.elapsed / CoinPickupNotice::duration, 0.0f, 1.0f);
+            const float bounceProgress = progress < 0.5f ? progress / 0.5f :
+                progress < 0.8f ? (progress - 0.5f) / 0.3f : (progress - 0.8f) / 0.2f;
+            const float bounceHeight = progress < 0.5f ? 24.0f : progress < 0.8f ? 9.0f : 4.0f;
+            const float bounce = bounceHeight * 4.0f * bounceProgress * (1.0f - bounceProgress);
+            const auto alpha = static_cast<std::uint8_t>(255.0f * (1.0f - progress));
+            sf::Text gain(overlayFont, "+" + std::to_string(notice.amount), 18);
+            gain.setStyle(sf::Text::Bold);
+            gain.setFillColor(sf::Color(255, 224, 110, alpha));
+            gain.setOutlineColor(sf::Color(40, 24, 10, alpha));
+            gain.setOutlineThickness(1.0f);
+            const sf::FloatRect bounds = gain.getLocalBounds();
+            gain.setPosition({ viewport.width * 0.5f + game.cameraShake.offsetX * GameCameraZoom -
+                                   bounds.position.x - bounds.size.x * 0.5f + static_cast<float>(i) * 24.0f,
+                               viewport.height * 0.5f + game.cameraShake.offsetY * GameCameraZoom -
+                                   48.0f * GameCameraZoom - bounds.position.y - bounds.size.y -
+                                   20.0f * progress - bounce });
+            target.draw(gain);
+        }
+    }
+
     if (fontLoaded && (showFps || showDebug))
     {
         {
@@ -1108,6 +1137,51 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         notice.setPosition({ 16.0f + barWidth + 10.0f,
                              healthY + (barHeight - bounds.size.y) * 0.5f - bounds.position.y });
         target.draw(notice);
+    }
+    const float coinY = healthY - 24.0f;
+    const auto drawCoinPart = [&](float x, float y, float width, float height, sf::Color color)
+    {
+        sf::RectangleShape part({ width, height });
+        part.setPosition({ 16.0f + x, coinY + y });
+        part.setFillColor(color);
+        target.draw(part);
+    };
+    const sf::Color coinOutline(91, 52, 16);
+    drawCoinPart(4.0f, 0.0f, 8.0f, 16.0f, coinOutline);
+    drawCoinPart(2.0f, 2.0f, 12.0f, 12.0f, coinOutline);
+    drawCoinPart(0.0f, 4.0f, 16.0f, 8.0f, coinOutline);
+    drawCoinPart(4.0f, 2.0f, 8.0f, 12.0f, sf::Color(237, 177, 42));
+    drawCoinPart(2.0f, 4.0f, 12.0f, 8.0f, sf::Color(237, 177, 42));
+    drawCoinPart(4.0f, 3.0f, 6.0f, 2.0f, sf::Color(255, 232, 137));
+    drawCoinPart(5.0f, 6.0f, 2.0f, 5.0f, sf::Color(255, 224, 112));
+    drawCoinPart(9.0f, 6.0f, 2.0f, 5.0f, sf::Color(187, 116, 22));
+    drawCoinPart(6.0f, 12.0f, 5.0f, 1.0f, sf::Color(187, 116, 22));
+
+    if (fontLoaded)
+    {
+        sf::Text value(overlayFont, std::to_string(game.player.coins), 16);
+        const sf::FloatRect bounds = value.getLocalBounds();
+        value.setPosition({ 38.0f, coinY + (16.0f - bounds.size.y) * 0.5f - bounds.position.y });
+        value.setOutlineColor(sf::Color(18, 24, 35));
+        value.setOutlineThickness(1.0f);
+        const float flash = game.coinPickupNotices.empty() ? 0.0f :
+            std::clamp(1.0f - game.coinPickupNotices.back().elapsed / CoinPickupNotice::flashDuration, 0.0f, 1.0f);
+        value.setFillColor(sf::Color(255, static_cast<std::uint8_t>(224 + 31 * flash),
+                                     static_cast<std::uint8_t>(110 + 145 * flash)));
+        target.draw(value);
+
+        float noticeX = value.findCharacterPos(value.getString().getSize()).x + 8.0f;
+        for (const CoinPickupNotice& notice : game.coinPickupNotices)
+        {
+            const float progress = std::clamp(notice.elapsed / CoinPickupNotice::duration, 0.0f, 1.0f);
+            sf::Text gain(overlayFont, "+" + std::to_string(notice.amount), 16);
+            gain.setFillColor(sf::Color(255, 235, 125, static_cast<std::uint8_t>(255 * (1.0f - progress))));
+            gain.setOutlineColor(sf::Color(18, 24, 35, static_cast<std::uint8_t>(255 * (1.0f - progress))));
+            gain.setOutlineThickness(1.0f);
+            gain.setPosition({ noticeX, value.getPosition().y - 28.0f * progress });
+            target.draw(gain);
+            noticeX = gain.findCharacterPos(gain.getString().getSize()).x + 6.0f;
+        }
     }
 
     // Map-transition overlay (fade-in or fade-out effect).

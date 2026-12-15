@@ -149,7 +149,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     const auto getSavePosition = [](const GameState& state, const std::string& name, double seconds, bool complete)
     {
         return SaveGamePosition{ std::filesystem::path(state.activeMapPath).filename().string(),
-            state.player.x, state.player.y, name, seconds, complete, state.player.health };
+            state.player.x, state.player.y, name, seconds, complete, state.player.health, state.player.coins };
     };
     // Activates an existing or loaded slot and resets the menu selection to a defined
     // state for a later return to the menu.
@@ -198,6 +198,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             return false;
         }
         game.player.health = position.health;
+        game.player.coins = position.coins;
         beginGame(id, std::move(position.name), position.playtimeSeconds.value_or(0.0), position.playtimeComplete);
         return true;
     };
@@ -608,9 +609,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 }
                 else if (key->code == sf::Keyboard::Key::E)
                 {
-                    // First, the game logic determines whether an NPC is in front of the player;
-                    // only then are that NPC's dialogue data loaded and movement stopped.
-                    MapObject* npc = InteractWithNpc(game);
+                    bool collectedCoins = false;
+                    MapObject* npc = InteractWithWorld(game, collectedCoins);
+                    if (collectedCoins) soundEffects.PlayCoinPickup();
                     if (npc)
                     {
                         soundEffects.PlayClick();

@@ -37,6 +37,14 @@ public:
 		footstep.emplace(footstepBuffer);
 		footstep->setVolume(30.0f);
 		footstep->setLooping(true);
+
+		if (!coinPickupBuffer.loadFromFile("Assets/Sounds/Items/coin_pickup.wav"))
+		{
+			failedAsset = "Assets/Sounds/Items/coin_pickup.wav";
+			return false;
+		}
+		coinPickup.emplace(coinPickupBuffer);
+		coinPickup->setVolume(50.0f);
 		return true;
 	}
 
@@ -63,6 +71,11 @@ public:
 		if (enemyAttack) enemyAttack->play();
 	}
 
+	void PlayCoinPickup()
+	{
+		if (coinPickup) coinPickup->play();
+	}
+
 	// Plays the continuous footstep recording while the player is moving.
 	void UpdateFootsteps(bool moving, bool sprinting)
 	{
@@ -85,9 +98,11 @@ private:
 	sf::SoundBuffer clickBuffer;
 	sf::SoundBuffer attackBuffer;
 	sf::SoundBuffer footstepBuffer;
+	sf::SoundBuffer coinPickupBuffer;
 	std::optional<sf::Sound> click;
 	std::optional<sf::Sound> attack;
 	std::optional<sf::Sound> enemyAttack;
 	std::optional<sf::Sound> footstep;
+	std::optional<sf::Sound> coinPickup;
 	int nextAttackPitch = 0;
 };
