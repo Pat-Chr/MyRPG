@@ -1,10 +1,10 @@
-# Game Design Document (GDD) – Ausfüllbare Vorlage
+# Game Design Document (GDD)
 
 ## 0. Dokument-Info
 - **Kommentarsprachenregel:** Quellcode-Kommentare, Inline-Kommentare und technische Dokumentationskommentare werden auf Englisch geschrieben.
 - **Projektname:** MyRPG
 - **Version:** v1.0
-- **Stand:** 11.11.2026
+- **Stand:** 19.12.2026
 - **Autor(en):** Ihr Name
 - **Status:** Prototyp
 
@@ -12,7 +12,7 @@
 
 ## 1. Vision & Elevator Pitch
 ### Kurzbeschreibung (1–3 Sätze)
-MyRPG ist ein minimalistisches RPG-Spiel für Windows, geschrieben in C++ mit SFML. Der aktuelle Fokus liegt auf einer stabilen Game-Loop- und Input-Basis als Fundament für spätere Gameplay-Systeme.
+MyRPG ist ein spielbarer RPG-Prototyp für Windows, geschrieben in C++ mit SFML. Karten, Editor, Dialogues, Speichern, Nahkampf, Gegner, Münzen und Effekte bilden die Grundlage für weitere Spielsysteme.
 
 ### Genre & Perspektive
 - **Genre:** RPG (aktuell als Framework/Grundgerüst)
@@ -33,13 +33,13 @@ Technisch sauberes, erweiterbares RPG-Grundgerüst mit Delta-Time-basierter Bewe
 
 ## 2. Core Gameplay Loop
 ### Hauptschleife
-1. Eingabe lesen (WASD/Pfeiltasten über SFML Keyboard-State)
+1. Eingabe über Tastatur, Maus oder aktivierten Controller lesen
 2. Spielzustand mit Delta-Time aktualisieren (`UpdateGame`)
 3. Szene pro Frame rendern (`RenderGame`)
 4. Frame präsentieren (`window.display`)
 
 ### Session-Ziel (pro 5–15 Minuten)
-Aktuell: Bewegung testen, Input prüfen und technische Stabilität des Loops validieren.
+Aktuell: Karten erkunden, mit NPCs interagieren, kämpfen, Münzen sammeln und den Spielfortschritt speichern.
 
 ### Langfristiges Ziel (Metaprogression)
 Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
@@ -48,7 +48,7 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 
 ## 3. Spielerfantasie & Spielgefühl
 ### Spielerrolle
-Steuerung eines einzelnen Spieler-Avatars im Fensterraum.
+Steuerung eines einzelnen Spieler-Avatars in einer kamerageführten 2D-Spielwelt.
 
 ### Gewünschtes Gefühl
 - Spannung: Ruhig mit punktuellen Peaks
@@ -95,7 +95,7 @@ Steuerung eines einzelnen Spieler-Avatars im Fensterraum.
 
 ### 4.5 Gegner/KI
 - Trainingsziel: `TrainingDummy1.png`, stationär mit unendlichem Leben, `passive=1` und `enemy=1`. Auf Town1 steht ein Exemplar; seine Position ist im Map-Editor frei festgelegt.
-- Aktiver Gegner: Auf `forest1` steht nahe dem Nordeingang ein Wildschwein-Bandit bei `(2368, 352)` mit 20 HP, `solid=1`, `enemy=1`, `passive=0` und aktivierter Walking Area (Spalten 36 bis 38, Zeilen 4 bis 6). Sprite: `Assets/Sprites/Characters/enemy_bandit_1.png` (512×1536, Frames 128×128); Animation: `Assets/Animations/Characters/enemy_bandit_1.anim`, zwölf Richtungsclips mit je vier Frames und 0,33 Sekunden pro Frame. Beim Platzieren dieses Assets gelten aktive Gegner-Defaults.
+- Aktiver Gegner: Auf `forest1` steht nahe dem Nordeingang ein Wildschwein-Bandit bei `(2368, 352)` mit 20 HP, `solid=1`, `enemy=1`, `passive=0` und aktivierter Walking Area (Spalten 36 bis 38, Zeilen 4 bis 6). Sprite: `Assets/Sprites/Characters/enemy_bandit_1.png` (512×1536, Frames 128×128); Animation: `Assets/Animations/Characters/enemy_bandit_1.anim`, zwölf Richtungsclips mit je vier Frames und 0,33 Sekunden pro Frame. Für dieses Asset gelten bei NPCs aktive Gegner-Defaults (`enemy=1`, `passive=0`); es ist derzeit nicht in der NPC-Auswahl des Editors sichtbar.
 - Gegnerlevel: Gegner haben vorerst Level 1; höhere Level und deren Auswirkungen folgen später.
 - Gegnerstatus: Die eigene NPC-Checkbox `Enemy` legt fest, ob der Charakter schlagbar ist. Normale und bisherige NPCs sind standardmäßig keine Gegner; beim TrainingDummy und Banditen ist die Option standardmäßig aktiv. `Enemy` ist unabhängig von `Passiv` und `Unendlich leben`: Ein passiver Gegner kann getroffen werden, greift aber nicht an.
 - Passivität: Die NPC-Checkbox `Passiv` bedeutet, dass der Charakter nicht angreift. Bestehende NPCs bleiben standardmäßig passiv. Lebende, nicht-stationäre Gegner mit `enemy=1` und `passive=0` nutzen die aktive KI aus `EnemyAI.h`; aktive Gegner können nicht angesprochen werden.
@@ -109,12 +109,10 @@ Steuerung eines einzelnen Spieler-Avatars im Fensterraum.
 
 ## 5. Regeln, Sieg/Niederlage, Balancing
 ### Siegbedingungen
-Hauptstory abschließen
+Geplant: Hauptstory abschließen; derzeit gibt es noch keine Siegbedingung.
 
 ### Niederlagebedingungen
-- HP auf 0
-- Fortsetzung über letztes Savegame
-- Optional geplant: Checkpoint-System mit Penalty (ähnlich Diablo 2)
+Geplant sind Tod und Fortsetzung über einen Spielstand; ein Checkpoint-System mit Penalty ist optional. Derzeit bleibt das Spiel bei 0 HP spielbar.
 
 ### Schwierigkeit
 - Modus(e): Ein Modus vorerst
@@ -131,7 +129,7 @@ Hauptstory abschließen
 - Lineare Regionen
 
 ### Biome/Regionen
-- Noch keine Biome definiert
+- Town1 und die verbundene Waldkarte forest1 sind vorhanden; weitere Regionen sind offen.
 
 ### Level-Pacing
 - Intro: Bewegungs- und Input-Basis steht
@@ -175,7 +173,7 @@ Mischung aus ernst und leicht humorvoll
 - Controller: SFMLs herstellerunabhängige Joystick-Schnittstelle verwendet standardmäßig das erste verbundene Gerät. Im Controller-Untermenü kann stattdessen ein erkanntes Gerät ausgewählt und die standardmäßig ausgeschaltete Steuerung aktiviert werden. Die Auswahl wird anhand von Hersteller-ID, Produkt-ID, Gerätename und Reihenfolge identischer Geräte gespeichert und beim erneuten Verbinden wiedergefunden; fehlt das gewählte Gerät, zeigt das Menü dies an und kein anderes Gerät übernimmt dessen Eingaben. Bei identischen Geräten kann sich ihre Reihenfolge nach dem Umstecken ändern. Die Belegung gilt geräteübergreifend und muss bei Bedarf angepasst werden. X/Y und, falls vorhanden, das Steuerkreuz (PovX/PovY) bewegen die Figur und navigieren Menüs mit 50 % Totzone. Die vier Richtungen lassen sich zusätzlich einzeln mit einer Taste oder durch Auslenken einer Stick- bzw. Steuerkreuzachse belegen; konfigurierte Achsrichtungen haben Vorrang vor der Standardzuordnung derselben Achsrichtung. Eine Achse muss nach Beginn der Zuweisung zunächst in der Neutralzone sein. Sprint, Schlag, Interaktion/Bestätigen, Magie, Pause/Zurück und die Spielstandaktionen Löschen, Neu und Laden lassen sich einzeln durch Drücken einer Taste des gewählten Geräts belegen. Standardmäßig sind keine individuellen Belegungen gesetzt, da deren Nummern vom Gerät abhängen. Eine neu vergebene Taste bzw. Achsrichtung wird bei einer vorherigen Aktion entfernt; Esc bricht die Belegung ab. Die Belegung funktioniert auch bei ausgeschaltetem Controller, Tastatur und Maus bleiben jederzeit verfügbar. Spielernamen benötigen weiterhin Tastatureingabe. Geräte müssen von SFML als Joystick erkannt werden; Achsen und Tastennummern können geräteabhängig sein.
 
 ### HUD
-- Muss anzeigen: Health, Ausdauer, XP, Level
+- Aktuell: Gesundheit, Ausdauer, Münzstand und optional FPS; XP und Level sind für ein späteres Progressionssystem vorgesehen.
 - Über den Leisten steht links der Münzstand neben einem kleinen pixelartigen Goldmünzensymbol; das Symbol wird ohne zusätzliches Sprite-Asset gezeichnet. Die Anzeige ist in Debug und Release sichtbar und unabhängig von Debug- und FPS-Anzeigen.
 - Unten links steht über der goldenen Ausdauerleiste die Gesundheitsleiste. Sie ist bei mindestens 50 % HP grün, darunter gelb und unter 20 % rot. Im roten Bereich pulsieren Füllung und Rahmen langsam und weich mit einer Periode von zwei Sekunden; der Rahmen hält die Warnung auch bei 0 HP sichtbar. Bei Pause und Dialogues steht die Animation still. Beide Leisten zeigen ihren aktuellen Wert und Maximalwert (50 HP bzw. 100 Ausdauer) und werden in beiden Builds unabhängig von Debug- und FPS-Anzeigen dargestellt.
 - Optional: Weitere Elemente kommen später hinzu
@@ -193,11 +191,11 @@ Mischung aus ernst und leicht humorvoll
 - Map-Editor: `F2` öffnet während des Spiels außerhalb von Kartenübergängen ein separates, in der Größe veränderbares Fenster. Die feste Editorfläche von 1280×800 (16:10) behält wie das Spielfenster ihr Seitenverhältnis durch zentriertes Letterboxing; Layout, Kartenansicht und Mausbedienung skalieren gemeinsam. Im Debug-Build ist er direkt verfügbar, im Release-Build nur bei der standardmäßig ausgeschalteten, gespeicherten Freigabe `map_editor_enabled`. Der Aktivierungsbutton im Einstellungsmenü ist ausgeblendet; bestehende Freigaben bleiben erhalten. Der Build-Schalter `MYRPG_MAP_EDITOR_ENABLED` in `src/BuildConfig.h` schließt bei `0` Editor und Release-Einstellung vollständig aus. Die Debug-Anzeigen im Spielfenster bleiben unabhängig davon auf Debug beschränkt. Karten können geöffnet, neu erstellt, gespeichert und erst über `Im Spiel uebernehmen` als aktuelle Karte mit gewählter Spielerposition aktiviert werden. Im Auswahlmodus erscheint für ausgewählte Sprite-Objekte ein Eigenschaftenmenü mit Solid-Checkbox; im Platziermodus legt die Checkbox die Solid-Vorgabe für neue Objekte fest. **Karte → Eigenschaften** öffnet einen Dialogue zur Festlegung von Standardboden (aus dem im Asset-Browser ausgewählten Sprite) und Standardwetter (Auswahl aus `none` und den erkannten Wettereffekten); die separaten Boden- und Wetter-Buttons der Werkzeugleiste entfallen. Die Kartenansicht lässt sich mit WASD oder den Pfeiltasten verschieben; die mittlere Maustaste bleibt als Alternative verfügbar. `Entf` entfernt das ausgewählte Objekt oder das oberste Objekt unter dem Mauszeiger; darunter liegende Objekte bleiben erhalten, ansonsten wird der Standardboden sichtbar, ohne ein neues Bodenobjekt anzulegen.
 - Menüband im Map-Editor: **Datei**, **Karte**, **Bearbeitungsmodus** und **Werkzeuge** bündeln die Schaltflächen oben. Unter **Bearbeitungsmodus** sind `Platzieren`, `Auswahl (Tab)`, `Trigger (T)`, `Wand (B)` und `Start (P)` direkt anwählbar. Der aktive Modus ist blau markiert; die Hilfezeile erklärt den aktiven Modus oder die Schaltfläche unter dem Mauszeiger. Beim Überfahren von `Objekttyp` erklärt sie zusätzlich den aktuellen Typ: `scenery` und `ground` rasten beim Platzieren und Verschieben auf das 64-Pixel-Raster ein; `wall` und `npc` sind frei positionierbar. Kollision wird unabhängig vom Typ über `Solid` festgelegt. Zusätzlich zeigen Hover-Tooltips bei Schaltflächen, Asset-Einträgen und Eigenschaften kurze Erklärungen zu ihrer Wirkung und Bedienung. `Startpunkt` setzt die Spielerposition für die Übernahme ins Spiel und kehrt mit einem Klick auf die Karte oder mit `Esc` zum vorherigen Modus zurück. `Eigenschaften` in der Gruppe **Karte** öffnet die Karteneinstellungen; Trigger-Ereignisse und Glow stehen ausschließlich bei den Eigenschaften der ausgewählten Zone rechts. Die `Sheet-Ansicht (G)` steht oben unter **Werkzeuge**.
 - Inventar: Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
-- Settings: Im Hauptmenü öffnet der Button `Einstellungen` das separate Einstellungsmenü; im Spiel öffnet `Esc` zunächst das Pausenmenü und dessen `Einstellungen`-Eintrag dieses Untermenü. Hoch/Runter wählt VSync, das FPS-Limit, die FPS-Anzeige, `Controller-Einstellungen` oder die Rückkehr; Links/Rechts, Enter oder Leertaste ändern Werte. Ein Linksklick auf eine Einstellung ändert sie ebenfalls; beim FPS-Limit wird dabei der nächste Wert gewählt. Enter/Leertaste oder ein Klick auf `Controller-Einstellungen` öffnet das Untermenü mit Aktivierung und Tastenbelegung. Dort startet Enter/Leertaste oder ein Klick auf eine Belegung die Tastenzuweisung; `Esc` bricht diese ab und führt ansonsten wie `Zurück` wieder zu den Einstellungen. Aus den Einstellungen im Spiel führt `Zurück` ohne Bestätigung zum Pausenmenü; `Zum Hauptmenü` im Pausenmenü fragt vor der Rückkehr nach einer Bestätigung und speichert den Spielfortschritt nicht. Beim Öffnen vom Titelbildschirm führt `Zurück` ohne Bestätigung dorthin. Das FPS-Limit bietet 60, 120, 200 und unbegrenzt; standardmäßig ist VSync aus und das Limit unbegrenzt. Bei aktiviertem VSync ist das FPS-Limit ausgesetzt, ausgegraut und weder mit Tastatur noch Maus auswählbar; der gewählte Wert bleibt gespeichert und gilt wieder bei VSync aus. Die FPS-Anzeige ist in beiden Builds standardmäßig an und unabhängig von den Debug-Anzeigen abschaltbar. Änderungen werden dauerhaft gespeichert und beim Start geladen. Das Menü verwendet eine Windows-Systemschrift; falls diese nicht geladen werden kann, wird ein Fehler angezeigt und das Spiel läuft weiter.
+- Settings: Im Hauptmenü öffnet der Button `Einstellungen` das separate Einstellungsmenü; im Spiel öffnet `Esc` zunächst das Pausenmenü und dessen `Einstellungen`-Eintrag dieses Untermenü. Hoch/Runter wählt VSync, das FPS-Limit, die FPS-Anzeige, `Controller-Einstellungen` oder die Rückkehr; Links/Rechts, Enter oder Leertaste ändern Werte. Ein Linksklick auf eine Einstellung ändert sie ebenfalls; beim FPS-Limit wird dabei der nächste Wert gewählt. Enter/Leertaste oder ein Klick auf `Controller-Einstellungen` öffnet das Untermenü mit Aktivierung und Tastenbelegung. Dort startet Enter/Leertaste oder ein Klick auf eine Belegung die Tastenzuweisung; `Esc` bricht diese ab und führt ansonsten wie `Zurück` wieder zu den Einstellungen. Aus den Einstellungen im Spiel führt `Zurück` ohne Bestätigung zum Pausenmenü; `Zum Hauptmenü` im Pausenmenü fragt vor der Rückkehr nach einer Bestätigung und speichert den Spielfortschritt nicht. Beim Öffnen vom Titelbildschirm führt `Zurück` ohne Bestätigung dorthin. Das FPS-Limit bietet 60, 120, 200 und unbegrenzt; standardmäßig ist VSync aus und das Limit unbegrenzt. Bei aktiviertem VSync ist das FPS-Limit ausgesetzt, ausgegraut und weder mit Tastatur noch Maus auswählbar; der gewählte Wert bleibt gespeichert und gilt wieder bei VSync aus. Die FPS-Anzeige ist bei neuen Einstellungen standardmäßig aus und in beiden Builds unabhängig von den Debug-Anzeigen einschaltbar; ältere Einstellungsdateien ohne `show_fps` verwenden `true`. Änderungen werden dauerhaft gespeichert und beim Start geladen. Das Menü verwendet eine Windows-Systemschrift; falls diese nicht geladen werden kann, wird ein Fehler angezeigt und das Spiel läuft weiter.
 
 ### Feedback
-- Visuell: Rendering-Pipeline vorgesehen, Detailausgestaltung bewusst offen (Prototyp-Phase)
-- Audio: Der Klick begleitet Menü- und Dialogue-Eingaben; gestartete Spielerangriffe und tatsächliche Laufbewegung haben eigene Soundeffekte.
+- Visuell: Trefferposen, Aufblitzen, Schadenszahlen, Münzanimation und HUD-Rückmeldung sind umgesetzt; weitere Effekte sind offen.
+- Audio: Klick-, Angriffs-, Schritt- und Münzaufnahmesounds begleiten die jeweiligen Aktionen.
 - Haptisch (falls relevant): Nicht relevant für aktuelle Windows-Basis
 
 ---
@@ -205,6 +203,7 @@ Mischung aus ernst und leicht humorvoll
 ## 9. Art Direction
 ### Stil
 - Pixel Art
+- Standardboden und andere Kartenobjekte außer NPCs werden bilinear gefiltert, um Texturflimmern bei Bewegung zu reduzieren. Spieler und NPCs behalten ungefilterte Texturen; der Map-Editor verwendet dieselbe Darstellung in der Kartenansicht. Tilesheet-Ausschnitte der Umgebung werden als separate Texturen gecacht, damit die Filterung keine benachbarten Tiles einmischt.
 
 ### Referenzen
 - Referenz 1: Secret of Evermore
@@ -257,11 +256,10 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 - Ladezeiten: Noch kein Ziel
 
 ### Daten-/Dateistruktur (modular)
-- Aktuell zentrale Basis in `main.cpp` / `MyRPG.h`
-- Zielstruktur: Systeme getrennt nach Modulen (z. B. Combat, Inventory, Dialogue)
-- Zielstruktur: Inhalte getrennt nach Typen (z. B. Sounds, Sprites, Story-Skripte)
+- `main.cpp` enthält den Einstiegspunkt und die Spielschleife; Engine-Systeme liegen unter `src/engine/`, der Map-Editor unter `src/editor/`. Weitere Systeme wie Inventar und Skripte sind noch offen.
+- Inhalte liegen getrennt nach Typen unter `Assets/`; Story-Skripte und eine Skript-Laufzeit sind noch nicht vorhanden.
 - Asset-Ordner für Sprites: `Assets/Sprites/Characters/` und `Assets/Sprites/Environment/`
-- Asset-Ordner für Soundeffekte: `Assets/Sounds/`, nach Verwendung unterteilt (`UI/`, `Combat/`, `Movement/`); kurze Effekte als PCM-WAV.
+- Asset-Ordner für Soundeffekte: `Assets/Sounds/`, nach Verwendung unterteilt (`UI/`, `Combat/`, `Movement/`, `Items/`); kurze Effekte als PCM-WAV.
 - Asset-Ordner für Animationen: `Assets/Animations/Characters/`; Animationen liegen getrennt vom Renderer als `.anim`-Dateien vor
 - `Assets/screenshots/` enthält ausschließlich Bilder für das README und ist kein Game-Asset-Ordner. Der Ordner wird weder als Projektinhalt aufgenommen noch beim Build in das Ausgabeverzeichnis kopiert.
 - `.anim`-Format Version 1 für einzelne Animationen: `ANIM 1`, `texture <spritePath>`, `frame_duration <seconds>` und eine `frame <x> <y> <width> <height>`-Zeile pro Spritesheet-Ausschnitt. Optional legt `scale <faktor>` einen positiven, endlichen visuellen Skalierungsfaktor fest; ohne Angabe gilt `1.0`. Die Anzahl und Reihenfolge der `frame`-Zeilen bestimmen die Animation; mindestens ein Frame ist erforderlich. Ein separates Anzahlfeld ist nicht nötig. Das Spiel lädt Animationen aus dem Asset-Ordner im Build-Ausgabeverzeichnis und cached sie während der Laufzeit. Nach Änderungen im Projekt die Dateien speichern, das Projekt erneut erstellen und das Spiel neu starten.
@@ -299,12 +297,12 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 - Das Speichern einer Karte setzt keine hypothetische Spielerposition auf NPC-Positionen voraus; auch stationäre solide NPCs ohne Walking Area sind erlaubt. Beim Laden eines Spielstands wird weiterhin die tatsächlich gespeicherte Spielerposition auf Kollisionen geprüft.
 - Triggernamen: Ausgewählte Trigger können im Eigenschaftenmenü über `Umbenennen` bearbeitet werden. Der Name ist die eindeutige Trigger-ID in der Map-Datei und darf nur ASCII-Buchstaben, Ziffern, `_` und `-` enthalten; leere oder bereits vergebene IDs werden abgelehnt. IDs bereits gespeicherter, zwischenzeitlich gelöschter oder umbenannter Trigger bleiben bis zum Speichern reserviert. Ereignis, Koordinaten und weitere Optionen bleiben beim Umbenennen erhalten.
 - `WEATHER none|<shaderName>` legt optional das Standardwetter fest; `<shaderName>` entspricht dem Dateinamen ohne `.frag` eines automatisch erkannten Wetter-Shaders. Ohne Angabe gilt `none`. Ungültige oder mehrfache Angaben verhindern das Laden. Beim erfolgreichen Kartenwechsel gilt das Standardwetter der Zielkarte; bei fehlgeschlagenem Wechsel bleibt das aktuelle Wetter erhalten. `weather_<shaderName>` schaltet beim Betreten einer Triggerzone auf den gleichnamigen Effekt, `weather_none` schaltet ihn aus. Wetter-Shader werden aus `Assets/Shaders/Weather/` beim Start erkannt. Town1 hat fünf Wetterzonen für Regen, Nebel, Ausschalten, Hitze und Schnee.
-- `OBJECT <id> <type> <x> <y> <spritePath> solid=<0|1> [tile=<x>,<y>,<breite>,<höhe>] [name=<kodierterName>] [walking_area=0|1] [walk_cells=<x>,<y>[;<x>,<y>...]] [health=<positiveGanzzahl>] [infinite_health=0|1] [passive=0|1] [enemy=0|1] [savepoint=0|1]`: `scenery` bezeichnet Dekoration und `ground` einzelne Bodenobjekte; beide Typen rasten im Editor beim Platzieren und Verschieben auf das 64-Pixel-Raster ein. Der frühere Typ `untergrund` bleibt lesbar; neue oder geänderte Bodenobjekte speichert der Editor als `ground`, unveränderte Zeilen bleiben erhalten. `wall` und `npc` sind frei positionierbar. Der Typ legt keine Kollision fest: `solid=1` blockiert den Spieler, `solid=0` nicht. Flags werden ausschließlich als `key=value` geschrieben. Das optionale `tile=` wählt einen Ausschnitt (Texturpixel) aus einem Spritesheet; er wird wie ein ganzes Sprite auf 64x64 Welteinheiten skaliert. Ohne `tile=` gilt die ganze Textur. `name=` speichert den optionalen NPC-Anzeigenamen in UTF-8; Bytes außerhalb von ASCII-Buchstaben, Ziffern, `_`, `-` und `.` werden als `%HH` kodiert (z. B. `name=Alter%20H%C3%A4ndler`). Ohne Namen bleibt die Anzeige leer. Die optionalen Angaben dürfen in beliebiger Reihenfolge stehen. `walking_area` und `walk_cells` gelten nur für NPCs; ohne `walking_area` ist die Option aus. Die Zellkoordinaten sind ganzzahlige Rasterindizes mit Ursprung (0, 0), auch negative Werte sind möglich; die Feldmitte liegt bei `(64*x+32, 64*y+32)`. Maximal 4096 unterschiedliche Felder mit Indizes von -1000000 bis 1000000 sind erlaubt. Ungültige oder mehrfache Walking-Angaben verhindern das Laden. `health`, `infinite_health`, `passive` und `enemy` gelten ausschließlich für NPCs und dürfen jeweils nur einmal angegeben werden. Ohne Angaben gelten 100 HP, endliches Leben, Passivität und `enemy=0`; beim TrainingDummy sind unendliches Leben und `enemy=1` die Asset-Vorgaben. Ungültige oder mehrfache Enemy-Flags verhindern das Laden. `savepoint` gilt nur für NPCs, ist standardmäßig 0 und kann im Eigenschaftenpanel aktiviert werden; ungültige oder mehrfache Angaben verhindern das Laden. Explizite Flags überschreiben diese Vorgaben. Ungültige, mehrfache oder nicht positive HP-Angaben verhindern das Laden.
+- `OBJECT <id> <type> <x> <y> <spritePath> solid=<0|1> [tile=<x>,<y>,<breite>,<höhe>] [name=<kodierterName>] [walking_area=0|1] [walk_cells=<x>,<y>[;<x>,<y>...]] [health=<positiveGanzzahl>] [infinite_health=0|1] [passive=0|1] [enemy=0|1] [savepoint=0|1]`: `scenery` bezeichnet Dekoration und `ground` einzelne Bodenobjekte; beide Typen rasten im Editor beim Platzieren und Verschieben auf das 64-Pixel-Raster ein. Der frühere Typ `untergrund` bleibt lesbar; neue oder geänderte Bodenobjekte speichert der Editor als `ground`, unveränderte Zeilen bleiben erhalten. `wall` und `npc` sind frei positionierbar. Der Typ legt keine Kollision fest: `solid=1` blockiert den Spieler, `solid=0` nicht. Flags werden ausschließlich als `key=value` geschrieben. Das optionale `tile=` wählt einen Ausschnitt (Texturpixel) aus einem Spritesheet; er wird wie ein ganzes Sprite auf 64x64 Welteinheiten skaliert. Ohne `tile=` gilt die ganze Textur. `name=` speichert den optionalen NPC-Anzeigenamen in UTF-8; Bytes außerhalb von ASCII-Buchstaben, Ziffern, `_`, `-` und `.` werden als `%HH` kodiert (z. B. `name=Alter%20H%C3%A4ndler`). Ohne Namen bleibt die Anzeige leer. Die optionalen Angaben dürfen in beliebiger Reihenfolge stehen. `walking_area` und `walk_cells` gelten nur für NPCs; ohne `walking_area` ist die Option aus. Die Zellkoordinaten sind ganzzahlige Rasterindizes mit Ursprung (0, 0), auch negative Werte sind möglich; die Feldmitte liegt bei `(64*x+32, 64*y+32)`. Maximal 4096 unterschiedliche Felder mit Indizes von -1000000 bis 1000000 sind erlaubt. Ungültige oder mehrfache Walking-Angaben verhindern das Laden. `health`, `infinite_health`, `passive` und `enemy` gelten ausschließlich für NPCs und dürfen jeweils nur einmal angegeben werden. Ohne Angaben gelten 100 HP, endliches Leben, Passivität und `enemy=0`; beim TrainingDummy sind unendliches Leben und `enemy=1` die Asset-Vorgaben, bei `enemy_bandit_1` dagegen `passive=0` und `enemy=1`. Ungültige oder mehrfache Enemy-Flags verhindern das Laden. `savepoint` gilt nur für NPCs, ist standardmäßig 0 und kann im Eigenschaftenpanel aktiviert werden; ungültige oder mehrfache Angaben verhindern das Laden. Explizite Flags überschreiben diese Vorgaben. Ungültige, mehrfache oder nicht positive HP-Angaben verhindern das Laden.
 - `TRIGGER <id> <x> <y> <width> <height> <eventName> [glow=0|1] [spawn_x=<x> spawn_y=<y>]`: `none` als Ereignisname löst beim Betreten nichts aus. In allen drei Editor-Dropdowns entfernt „Kein Ereignis“ das gesamte bisherige Ereignis, da pro Trigger höchstens eines gespeichert wird; Glow und weitere Optionen bleiben erhalten. `weather_none` schaltet dagegen das Wetter aus. Mit `glow=1` leuchtet die Zone sichtbar (pulsierender Glow-Fragment-Shader, additiv, auch im Release-Build; ohne Shader-Unterstützung Fallback auf ein einfaches Rechteck). Standard ist 0.
 - Kartenwechsel: `Load_<dateiname>` lädt `Assets/Maps/<dateiname>.map` ohne Registrierung im Code. Der Dateiname ohne Endung darf keine Leerzeichen oder Pfadtrennzeichen enthalten. Die vorhandene `MAP`-ID muss nicht dem Dateinamen entsprechen. Die optionale Zielposition wird pro Trigger durch beide Angaben `spawn_x` und `spawn_y` festgelegt; ohne Angaben gilt `(0, 0)`. Bei fehlender oder ungültiger Zielkarte bleibt die aktuelle Karte aktiv und der Fehler wird auf stderr gemeldet. Die Startkarte bleibt separat in der Engine festgelegt.
 - Neue Spiele beginnen auf `Assets/Maps/Town1.map` bei `(1152, 576)`. Der südliche Pfad führt zur neuen Karte `Assets/Maps/forest1.map` und setzt den Spieler bei `(2368, 128)` an deren Nordeingang ab; der Rückweg setzt ihn auf Town1 bei `(960, 1280)` ab. Die frühere Waldkarte wurde entfernt. Bestehende Spielstände behalten ihre gespeicherte Karte und Position; Spielstände auf entfernten Karten können nicht geladen werden.
 - Abweichende Bodenkacheln werden als `OBJECT` vom Typ `ground` eingetragen; weitere Map-Objekte und Trigger bleiben separat
-- Map-Objektkategorie `ground`: Bodenflächen ohne Kollision (z. B. Gras)
+- Map-Objektkategorie `ground`: Bodenflächen (z. B. Gras); Kollision wird unabhängig vom Typ über `solid` festgelegt.
 
 ---
 
@@ -315,7 +313,7 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 - **Could:** Quests, Dialogoptionen, Skript-/Cutscene-Unterstützung und zusätzliche Spielinhalte ergänzen.
 
 ### Meilensteine
-- Aktueller Stand: Spielbarer Prototyp mit Karten, Kollisionen, Editor, Savepoints, Dialogues, grundlegendem Nahkampf und Effekten.
+- Aktueller Stand: Spielbarer Prototyp mit Karten, Kollisionen, Editor, Savepoints, Dialogues, Nahkampf, aktiver Gegner-KI, Spieler-HP, Münzen und Effekten.
 - Weitere Meilensteine und Inhalte werden auf dem Entwicklungsweg ergänzt.
 
 ### Risiken
@@ -341,6 +339,8 @@ Bewusst offen (Prototyp-Phase), Ergänzung im Entwicklungsverlauf
 ---
 
 ## 14. Entscheidungslog (Decision Log)
+Historische Entscheidungen dokumentieren den jeweiligen damaligen Stand und können durch spätere Änderungen überholt sein. Maßgeblich für den aktuellen Stand sind die übrigen Abschnitte dieses Dokuments.
+
 | Datum | Entscheidung | Grund | Auswirkung |
 |------|---------------|-------|------------|
 | 10.12.2026 | Waldkarte, ihre Übergänge und einzelne Wald-Sprites entfernen | Die Gegend wird später neu gestaltet | Town1 bleibt Startkarte; die allgemeine Kartenwechseltechnik bleibt erhalten |
@@ -416,12 +416,10 @@ Diese Liste enthält noch nicht implementierte Systeme. Bereits vorhandene Grund
 
 ---
 
-## 17. Migrationsnotiz (Win32/GDI -> SFML)
-- Eingabe, Update und Rendering laufen jetzt in einem SFML-Hauptloop.
-- Engine-Daten/Logik (`GameTypes`, `GameEngine`) wurden von Win32-Typen entkoppelt.
-- Raster- und Player-Rendering wurden auf SFML (`VertexArray`, `RectangleShape`) portiert.
-- Nicht-NPC-Kartenobjekte außerhalb des jeweils aktiven Ansichtsausschnitts werden vor Texturzugriff und Zeichnen übersprungen; die Reihenfolge sichtbarer Objekte bleibt erhalten. Dies berücksichtigt im Spiel den Kamerazoom und im Editor einschließlich Zielkartenvorschau den gewählten Zoom.
+## 18. Migrationsnotiz (Win32/GDI -> SFML)
+Historisch: Eingabe, Update und Rendering wurden in einen SFML-Hauptloop überführt und die Engine-Daten und -Logik von Win32-Typen entkoppelt. Raster- und Player-Rendering wurden auf SFML portiert.
 
-### Nächste sinnvolle Schritte
-1. Kamera/Viewport als eigenes Modul unter `src/engine` auslagern.
-2. Erstes Asset- und Content-Verzeichnis für Texturen/Sounds anlegen.
+Nicht-NPC-Kartenobjekte außerhalb des aktiven Ansichtsausschnitts werden vor Texturzugriff und Zeichnen übersprungen; die Reihenfolge sichtbarer Objekte bleibt erhalten. Dies berücksichtigt im Spiel den Kamerazoom und im Editor einschließlich Zielkartenvorschau den gewählten Zoom.
+
+### Möglicher nächster Schritt
+Kamera und Viewport als eigenes Modul unter `src/engine` auslagern.

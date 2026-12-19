@@ -10,6 +10,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -75,14 +76,18 @@ inline sf::Color HealthBarColor(float ratio, float warningTime)
                      static_cast<std::uint8_t>(std::lround(50.0f * brightness)));
 }
 
+enum class TextureFiltering { Nearest, Linear };
+
 /**
- * @brief Loads and caches a texture by path for reuse during rendering.
+ * @brief Loads and caches a texture by path and filtering mode for reuse during rendering.
  *
- * Newly loaded textures use nearest-neighbor sampling. Returns nullptr when loading fails.
+ * Returns nullptr when loading fails.
  */
-inline sf::Texture* GetCachedTexture(const std::string& path)
+inline sf::Texture* GetCachedTexture(const std::string& path, TextureFiltering filtering = TextureFiltering::Nearest)
 {
-    static std::unordered_map<std::string, sf::Texture> textureCache;
+    static std::unordered_map<std::string, sf::Texture> nearestTextures;
+    static std::unordered_map<std::string, sf::Texture> linearTextures;
+    auto& textureCache = filtering == TextureFiltering::Linear ? linearTextures : nearestTextures;
 
     auto existing = textureCache.find(path);
     if (existing != textureCache.end())
@@ -96,7 +101,7 @@ inline sf::Texture* GetCachedTexture(const std::string& path)
         return nullptr;
     }
 
-    texture.setSmooth(false);
+    texture.setSmooth(filtering == TextureFiltering::Linear);
 
     auto [created, inserted] = textureCache.emplace(path, std::move(texture));
     if (!inserted)
@@ -105,6 +110,50 @@ inline sf::Texture* GetCachedTexture(const std::string& path)
     }
 
     return &created->second;
+}
+
+// Keeps bilinear filtering within a tile instead of sampling neighboring atlas regions.
+inline sf::Texture* GetCachedFilteredTile(const std::string& path, const sf::IntRect& rect)
+{
+    using TileKey = std::tuple<std::string, int, int, int, int>;
+    static std::map<TileKey, std::optional<sf::Texture>> tiles;
+    static std::unordered_map<std::string, std::optional<sf::Image>> images;
+    const TileKey key{ path, rect.position.x, rect.position.y, rect.size.x, rect.size.y };
+    const auto [tile, inserted] = tiles.try_emplace(key);
+    if (!inserted) return tile->second ? &*tile->second : nullptr;
+
+    auto [image, imageInserted] = images.try_emplace(path);
+    if (imageInserted)
+    {
+        image->second.emplace();
+        if (!image->second->loadFromFile(path))
+        {
+            std::cerr << "Failed to load tile image: " << path << '\n';
+            image->second.reset();
+        }
+    }
+    if (!image->second) return nullptr;
+
+    const sf::Vector2u size = image->second->getSize();
+    if (rect.position.x < 0 || rect.position.y < 0 || rect.size.x <= 0 || rect.size.y <= 0 ||
+        static_cast<std::uint64_t>(rect.position.x) + rect.size.x > size.x ||
+        static_cast<std::uint64_t>(rect.position.y) + rect.size.y > size.y)
+    {
+        std::cerr << "Tile outside texture: " << path << ':' << rect.position.x << ',' << rect.position.y << ','
+                  << rect.size.x << ',' << rect.size.y << '\n';
+        return nullptr;
+    }
+
+    tile->second.emplace();
+    if (!tile->second->loadFromImage(*image->second, false, rect))
+    {
+        std::cerr << "Failed to create tile texture: " << path << ':' << rect.position.x << ',' << rect.position.y << ','
+                  << rect.size.x << ',' << rect.size.y << '\n';
+        tile->second.reset();
+        return nullptr;
+    }
+    tile->second->setSmooth(true);
+    return &*tile->second;
 }
 
 // Validates and caches NPC animation clips, then selects the clip matching its current state.
@@ -342,44 +391,33 @@ inline void RenderDefaultGround(sf::RenderTarget& target, const Viewport& viewpo
     const int lastTileX = static_cast<int>(std::ceil((game.player.x + halfWidth) / tileSize)) + 1;
     const int firstTileY = static_cast<int>(std::floor((game.player.y - halfHeight) / tileSize)) - 1;
     const int lastTileY = static_cast<int>(std::ceil((game.player.y + halfHeight) / tileSize)) + 1;
-    
-    sf::Texture* texture = GetCachedTexture(game.activeMap.defaultGroundPath);
+
+    sf::Texture* texture = nullptr;
+    if (game.activeMap.defaultGroundTile)
+    {
+        const GroundTile& tile = *game.activeMap.defaultGroundTile;
+        texture = GetCachedFilteredTile(game.activeMap.defaultGroundPath,
+                                       sf::IntRect({ tile.x, tile.y }, { tile.width, tile.height }));
+    }
+    else
+    {
+        texture = GetCachedTexture(game.activeMap.defaultGroundPath, TextureFiltering::Linear);
+    }
 
     if (texture != nullptr)
     {
         sf::Sprite ground(*texture);
-        sf::Vector2u textureSize = texture->getSize();
-        if (game.activeMap.defaultGroundTile)
-        {
-            const GroundTile& tile = *game.activeMap.defaultGroundTile;
-            if (static_cast<unsigned long long>(tile.x) + tile.width > textureSize.x ||
-                static_cast<unsigned long long>(tile.y) + tile.height > textureSize.y)
-            {
-                static std::set<std::string> reported;
-                const std::string key = game.activeMap.defaultGroundPath + ":" + std::to_string(tile.x) + "," +
-                    std::to_string(tile.y) + "," + std::to_string(tile.width) + "," + std::to_string(tile.height);
-                if (reported.insert(key).second) std::cerr << "Ground tile outside texture: " << key << '\n';
-                texture = nullptr;
-            }
-            else
-            {
-                ground.setTextureRect(sf::IntRect({ tile.x, tile.y }, { tile.width, tile.height }));
-                textureSize = { static_cast<unsigned>(tile.width), static_cast<unsigned>(tile.height) };
-            }
-        }
-        if (texture)
-        {
-            ground.setOrigin({ textureSize.x * 0.5f, textureSize.y * 0.5f });
-            ground.setScale({ tileSize / textureSize.x, tileSize / textureSize.y });
+        const sf::Vector2u textureSize = texture->getSize();
+        ground.setOrigin({ textureSize.x * 0.5f, textureSize.y * 0.5f });
+        ground.setScale({ tileSize / textureSize.x, tileSize / textureSize.y });
 
-            for (int tileY = firstTileY; tileY <= lastTileY; ++tileY)
-                for (int tileX = firstTileX; tileX <= lastTileX; ++tileX)
-                {
-                    ground.setPosition(WorldToScreen(tileX * tileSize, tileY * tileSize, game, viewport));
-                    target.draw(ground);
-                }
-            return;
-        }
+        for (int tileY = firstTileY; tileY <= lastTileY; ++tileY)
+            for (int tileX = firstTileX; tileX <= lastTileX; ++tileX)
+            {
+                ground.setPosition(WorldToScreen(tileX * tileSize, tileY * tileSize, game, viewport));
+                target.draw(ground);
+            }
+        return;
     }
 
     // Fallback: a simple green rectangle when no texture is available.
@@ -442,8 +480,13 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
     constexpr float objectSize = 64.0f;
     {
         const sf::Vector2f screenPos = WorldToScreen(object.x, object.y, game, viewport);
+        const bool npc = object.type == MapObjectType::Npc;
+        const TextureFiltering filtering = npc ? TextureFiltering::Nearest : TextureFiltering::Linear;
+        sf::Texture* texture = object.hasTile && !npc
+            ? GetCachedFilteredTile(object.spritePath, sf::IntRect({ object.tileX, object.tileY }, { object.tileWidth, object.tileHeight }))
+            : GetCachedTexture(object.spritePath, filtering);
 
-        if (sf::Texture* texture = GetCachedTexture(object.spritePath))
+        if (texture)
         {
             sf::Sprite sprite(*texture);
             sf::Vector2u textureSize = texture->getSize();
@@ -451,12 +494,12 @@ inline void RenderMapObject(sf::RenderTarget& target, const Viewport& viewport, 
             std::size_t frameIndex = 0;
             sf::IntRect frame;
             float animationScale = 1.0f;
-            if (object.hasTile)
+            if (object.hasTile && npc)
             {
                 sprite.setTextureRect(sf::IntRect({ object.tileX, object.tileY }, { object.tileWidth, object.tileHeight }));
                 textureSize = { static_cast<unsigned>(object.tileWidth), static_cast<unsigned>(object.tileHeight) };
             }
-            else if ((animation = GetNpcAnimation(object, *texture)) != nullptr)
+            else if (!object.hasTile && (animation = GetNpcAnimation(object, *texture)) != nullptr)
             {
                 const NpcAnimations* definition = GetNpcAnimations(object.spritePath);
                 const bool hit = object.hitRemaining > 0.0f && definition && (*definition)[NpcHitClip];
