@@ -117,10 +117,10 @@
     <ClInclude Include="src\engine\EnemyAI.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="src\engine\CoinDropRenderer.h">
+    <ClInclude Include="src\engine\LootDropRenderer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
-    <ClInclude Include="src\engine\CoinDrops.h">
+    <ClInclude Include="src\engine\LootDrops.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
   </ItemGroup>

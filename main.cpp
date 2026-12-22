@@ -596,7 +596,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     playtimeClock.restart();
                 }
 #endif
-                else if (key->code == sf::Keyboard::Key::M && !IsMapTransitionActive(game) && game.player.hitRemaining <= 0.0f)
+                else if (key->code == sf::Keyboard::Key::M && !IsMapTransitionActive(game) &&
+                         game.player.hitRemaining <= 0.0f && !game.player.kneeling)
                 {
                     StartMagicEffect(game.magicEffects, "sparkle", game.player.x, game.player.y);
                     soundEffects.PlayClick();

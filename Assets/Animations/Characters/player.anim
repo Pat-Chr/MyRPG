@@ -131,39 +131,59 @@ frame 384 1920 128 128
 animation hit-up
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 0 2048 128 128
+frame 512 0 128 128
 
 animation hit-right
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 128 2048 128 128
+frame 640 0 128 128
 
 animation hit-left
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 256 2048 128 128
+frame 768 0 128 128
 
 animation hit-down
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 384 2048 128 128
+frame 896 0 128 128
 
 animation block-up
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 0 2176 128 128
+frame 512 128 128 128
 
 animation block-right
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 128 2176 128 128
+frame 640 128 128 128
 
 animation block-left
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 256 2176 128 128
+frame 768 128 128 128
 
 animation block-down
 texture Assets/Sprites/Characters/player.png
 frame_duration 0.25
-frame 384 2176 128 128
+frame 896 128 128 128
+
+animation kneel-down
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.6
+frame 512 256 128 128
+
+animation kneel-up
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.6
+frame 896 256 128 128
+
+animation kneel-left
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.6
+frame 640 256 128 128
+
+animation kneel-right
+texture Assets/Sprites/Characters/player.png
+frame_duration 0.6
+frame 768 256 128 128

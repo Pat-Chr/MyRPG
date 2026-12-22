@@ -103,8 +103,8 @@
     <ClInclude Include="src\editor\MapDocument.h" />
     <ClInclude Include="src\editor\MapEditor.h" />
     <ClInclude Include="src\engine\AnimationLoader.h" />
-    <ClInclude Include="src\engine\CoinDropRenderer.h" />
-    <ClInclude Include="src\engine\CoinDrops.h" />
+    <ClInclude Include="src\engine\LootDropRenderer.h" />
+    <ClInclude Include="src\engine\LootDrops.h" />
     <ClInclude Include="src\engine\Combat.h" />
     <ClInclude Include="src\engine\ControllerInput.h" />
     <ClInclude Include="src\engine\DamageNumberRenderer.h" />

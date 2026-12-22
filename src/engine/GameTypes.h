@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "CoinDrops.h"
+#include "LootDrops.h"
 #include "DamageNumbers.h"
 #include "MagicEffects.h"
 #include "Weather.h"
@@ -77,6 +77,8 @@ struct Player
 	bool moving = false;
 	bool attacking = false;
 	float attackElapsed = 0.0f;
+	bool kneeling = false;
+	float kneelElapsed = 0.0f;
 	int attackDamage = 10;
 	int currentAttackDamage = 0;
 	bool currentAttackFullPower = false;
@@ -314,7 +316,7 @@ struct GameState
 	MagicEffects magicEffects;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
-	std::vector<CoinDrop> coinDrops;
+	std::vector<LootDrop> lootDrops;
 	std::vector<CoinPickupNotice> coinPickupNotices;
 	float healthWarningTime = 0.0f;
 	std::size_t enemyHits = 0;

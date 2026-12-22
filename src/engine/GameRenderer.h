@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "AnimationLoader.h"
-#include "CoinDropRenderer.h"
+#include "LootDropRenderer.h"
 #include "Combat.h"
 #include "DamageNumberRenderer.h"
 #include "EnemyAI.h"
@@ -871,8 +871,8 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
 #ifdef _DEBUG
     RenderTriggerDebug(target, viewport, game);
 #endif
-    for (const CoinDrop& drop : game.coinDrops)
-        RenderCoinDrop(target, drop, WorldToScreen(drop.x, drop.y, game, viewport));
+    for (const LootDrop& drop : game.lootDrops)
+        RenderLootDrop(target, drop, WorldToScreen(drop.x, drop.y, game, viewport));
 
     const auto renderPlayer = [&]()
     {
@@ -903,9 +903,10 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     }();
     const std::size_t direction = static_cast<std::size_t>(game.player.direction);
     const std::size_t cardinal = static_cast<std::size_t>(CardinalPlayerDirection(game.player.direction));
+    const bool kneeling = game.player.kneeling && game.player.hitRemaining <= 0.0f;
     const std::size_t selectedIndex = game.player.attacking ? 12 + cardinal : game.player.hitRemaining > 0.0f
         ? (game.player.hitBlocked ? PlayerBlockClip : PlayerHitClip) + static_cast<std::size_t>(game.player.hitDirection)
-        : game.player.moving ? 4 + direction : cardinal;
+        : kneeling ? PlayerKneelClip + cardinal : game.player.moving ? 4 + direction : cardinal;
     const PlayerAnimation& selected = playerAnimations[selectedIndex];
     if (selected.texture != nullptr)
     {
@@ -922,6 +923,7 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         const SpriteAnimation& playerAnimation = selected.animation;
         const std::size_t frameIndex = game.player.attacking
             ? (std::min)(static_cast<std::size_t>(game.player.attackElapsed / playerAnimation.frameDuration), playerAnimation.frames.size() - 1)
+            : kneeling ? (std::min)(static_cast<std::size_t>(game.player.kneelElapsed / playerAnimation.frameDuration), playerAnimation.frames.size() - 1)
             : GetAnimationFrameIndex(playerAnimation, playerAnimationClock.getElapsedTime().asSeconds());
         const sf::IntRect& frame = playerAnimation.frames[frameIndex];
 

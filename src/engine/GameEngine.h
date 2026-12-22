@@ -107,6 +107,8 @@ inline void BeginMapTransition(GameState& game,
         << targetPlayerX << ", " << targetPlayerY << ").\n";
 #endif
     game.player.attacking = false;
+    game.player.kneeling = false;
+    game.player.kneelElapsed = 0.0f;
     game.player.hitRemaining = 0.0f;
     game.player.hitFlashRemaining = 0.0f;
     game.mapTransition.phase = MapTransitionPhase::FadeOut;
@@ -171,7 +173,7 @@ inline void UpdateMapTransition(GameState& game, float deltaTime)
             game.weather = WeatherState{ game.activeMap.defaultWeather };
             ClearMagicEffects(game.magicEffects);
             game.damageNumbers.clear();
-            game.coinDrops.clear();
+            game.lootDrops.clear();
             game.coinPickupNotices.clear();
             game.player.blockNoticeRemaining = 0.0f;
             game.cameraShake = CameraShakeState{};
@@ -336,6 +338,8 @@ inline void InitializeGameState(GameState& game)
     game.player.moving = false;
     game.player.attacking = false;
     game.player.attackElapsed = 0.0f;
+    game.player.kneeling = false;
+    game.player.kneelElapsed = 0.0f;
     game.player.hitRemaining = 0.0f;
     game.player.hitFlashRemaining = 0.0f;
     game.player.blockNoticeRemaining = 0.0f;
@@ -345,7 +349,7 @@ inline void InitializeGameState(GameState& game)
     game.monologueOriginalDirection.reset();
     ClearMagicEffects(game.magicEffects);
     game.damageNumbers.clear();
-    game.coinDrops.clear();
+    game.lootDrops.clear();
     game.coinPickupNotices.clear();
     game.cameraShake = CameraShakeState{};
 
@@ -421,15 +425,15 @@ inline bool IsWallBlockingMovement(const MapData& map, float fromX, float fromY,
     return false;
 }
 
-inline bool IsCoinDropBlockingMovement(const GameState& game, float fromX, float fromY, float toX, float toY)
+inline bool IsLootDropBlockingMovement(const GameState& game, float fromX, float fromY, float toX, float toY)
 {
     constexpr float half = Player::hitboxSize * 0.5f;
     const float startY = Player::HitboxCenterY(fromY), endY = Player::HitboxCenterY(toY);
-    for (const CoinDrop& drop : game.coinDrops)
+    for (const LootDrop& drop : game.lootDrops)
     {
         const float dx = fromX - drop.x, dy = startY - drop.y;
         const float moveX = toX - fromX, moveY = endY - startY;
-        const float limitX = half + CoinDrop::halfWidth, limitY = half + CoinDrop::halfHeight;
+        const float limitX = half + LootDrop::halfWidth, limitY = half + LootDrop::halfHeight;
         if (std::abs(dx) < limitX && std::abs(dy) < limitY)
         {
             if (dx * moveX + dy * moveY < 0.0f) return true;
@@ -571,11 +575,25 @@ inline bool TryRestorePlayerPosition(GameState& game, const std::string& mapPath
     return true;
 }
 
+// Starts the directional kneel pose when gameplay is active and its clip is available.
+inline bool StartPlayerKneel(GameState& game)
+{
+    if (IsMapTransitionActive(game) || game.player.attacking || game.player.hitRemaining > 0.0f ||
+        !game.pendingMonologue.empty() || game.monologueOriginalDirection) return false;
+    const PlayerDirection direction = CardinalPlayerDirection(game.player.direction);
+    if (!GetPlayerAnimations()[PlayerKneelClip + static_cast<std::size_t>(direction)]) return false;
+    game.player.direction = direction;
+    game.player.moving = false;
+    game.player.kneeling = true;
+    game.player.kneelElapsed = 0.0f;
+    return true;
+}
+
 // Interacts with the closest NPC or landed coin drop in the player's view.
 inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins)
 {
     collectedCoins = false;
-    if (IsMapTransitionActive(game) || game.player.hitRemaining > 0.0f ||
+    if (IsMapTransitionActive(game) || game.player.hitRemaining > 0.0f || game.player.kneeling ||
         !game.pendingMonologue.empty() || game.monologueOriginalDirection) return nullptr;
 
     float facingX = 0.0f, facingY = 0.0f;
@@ -606,28 +624,29 @@ inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins)
         closest = &object;
         closestDistanceSquared = distanceSquared;
     }
-    std::optional<std::size_t> closestDrop;
-    for (std::size_t i = 0; i < game.coinDrops.size(); ++i)
+    std::optional<std::size_t> closestLoot;
+    for (std::size_t i = 0; i < game.lootDrops.size(); ++i)
     {
-        const CoinDrop& drop = game.coinDrops[i];
-        if (drop.elapsed < CoinDrop::landingDuration) continue;
+        const LootDrop& drop = game.lootDrops[i];
+        if (drop.elapsed < LootDrop::landingDuration) continue;
         const float dx = drop.x - game.player.x;
         const float dy = drop.y - Player::HitboxCenterY(game.player.y);
         const float distanceSquared = dx * dx + dy * dy;
         if (dx * facingX + dy * facingY <= 0.0f ||
             std::abs(dx * facingY - dy * facingX) > maxSideDistance ||
             distanceSquared > maxDistance * maxDistance ||
-            (closest || closestDrop ? distanceSquared >= closestDistanceSquared : false)) continue;
-        closestDrop = i;
+            (closest || closestLoot ? distanceSquared >= closestDistanceSquared : false)) continue;
+        closestLoot = i;
         closestDistanceSquared = distanceSquared;
     }
-    if (closestDrop)
+    if (closestLoot)
     {
-        const auto amount = static_cast<std::uint64_t>(game.coinDrops[*closestDrop].amount);
-        if (CollectCoinDrop(game.coinDrops, *closestDrop, game.player.coins))
+        const auto amount = static_cast<std::uint64_t>(game.lootDrops[*closestLoot].amount);
+        if (CollectLootDrop(game.lootDrops, *closestLoot, game.player.coins))
         {
             game.coinPickupNotices.push_back({ amount });
             collectedCoins = true;
+            StartPlayerKneel(game);
         }
         return nullptr;
     }
@@ -650,7 +669,7 @@ inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins)
 inline bool IsNpcPositionBlocked(const GameState& game, const MapObject& npc, float x, float y)
 {
     if (IsWallBlockingPosition(game.activeMap, x, y) ||
-        IsCoinDropBlockingMovement(game, npc.x, npc.y, x, y)) return true;
+        IsLootDropBlockingMovement(game, npc.x, npc.y, x, y)) return true;
     for (const MapObject& other : game.activeMap.objects)
     {
         if (&other != &npc && other.solid && (other.type != MapObjectType::Npc || IsNpcAlive(other)) &&
@@ -776,7 +795,7 @@ inline float UpdateNpcKnockback(GameState& game, MapObject& npc, float deltaTime
 // Starts an attack only when gameplay is active and a directional attack clip is available.
 inline void StartPlayerAttack(GameState& game)
 {
-    if (IsMapTransitionActive(game) || game.player.attacking ||
+    if (IsMapTransitionActive(game) || game.player.attacking || game.player.kneeling ||
         !game.pendingMonologue.empty() || game.monologueOriginalDirection) return;
     const PlayerDirection direction = CardinalPlayerDirection(game.player.direction);
     const auto& animation = GetPlayerAnimations()[12 + static_cast<std::size_t>(direction)];
@@ -849,7 +868,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
     }
 
     UpdateCoinPickupNotices(game.coinPickupNotices, deltaTime);
-    UpdateCoinDrops(game.coinDrops, deltaTime);
+    UpdateLootDrops(game.lootDrops, deltaTime);
     game.player.hitRemaining = (std::max)(0.0f, game.player.hitRemaining - deltaTime);
     game.player.hitFlashRemaining = (std::max)(0.0f, game.player.hitFlashRemaining - deltaTime);
     for (MapObject& object : game.activeMap.objects)
@@ -861,6 +880,22 @@ inline void UpdateGame(GameState& game, float deltaTime)
         const float knockbackTime = object.knockbackRemaining > 0.0f ? UpdateNpcKnockback(game, object, deltaTime) : 0.0f;
         const float aiTime = (std::max)(0.0f, deltaTime - knockbackTime);
         if (!UpdateEnemyAI(game, object, aiTime)) UpdateNpcWalking(game, object, aiTime);
+    }
+
+    if (game.player.kneeling)
+    {
+        const auto& animation = GetPlayerAnimations()[PlayerKneelClip +
+            static_cast<std::size_t>(CardinalPlayerDirection(game.player.direction))];
+        if (animation)
+        {
+            game.player.kneelElapsed += (std::max)(0.0f, deltaTime);
+            if (game.player.kneelElapsed >= animation->frameDuration * static_cast<float>(animation->frames.size()))
+            {
+                game.player.kneeling = false;
+                game.player.kneelElapsed = 0.0f;
+            }
+        }
+        return;
     }
 
     if (game.player.attacking)
@@ -899,7 +934,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
     const float previousY = game.player.y;
     const float nextX = game.player.x + (moveX * movementSpeed * movementDelta);
     if (!IsSolidObjectBlockingPosition(game, nextX, game.player.y) &&
-        !IsCoinDropBlockingMovement(game, game.player.x, game.player.y, nextX, game.player.y) &&
+        !IsLootDropBlockingMovement(game, game.player.x, game.player.y, nextX, game.player.y) &&
         !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, nextX, game.player.y))
     {
         game.player.x = nextX;
@@ -907,7 +942,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
 
     const float nextY = game.player.y + (moveY * movementSpeed * movementDelta);
     if (!IsSolidObjectBlockingPosition(game, game.player.x, nextY) &&
-        !IsCoinDropBlockingMovement(game, game.player.x, game.player.y, game.player.x, nextY) &&
+        !IsLootDropBlockingMovement(game, game.player.x, game.player.y, game.player.x, nextY) &&
         !IsWallBlockingMovement(game.activeMap, game.player.x, game.player.y, game.player.x, nextY))
     {
         game.player.y = nextY;

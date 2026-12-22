@@ -80,9 +80,9 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool ful
 		if (!IsNpcAlive(npc))
 		{
 			static std::mt19937 random(std::random_device{}());
-			const int coins = RollEnemyCoinDrop(random);
+			const int coins = RollEnemyLootDrop(random);
 			if (coins > 0)
-				game.coinDrops.push_back({ npc.x, Player::HitboxCenterY(npc.y), coins });
+				game.lootDrops.push_back({ npc.x, Player::HitboxCenterY(npc.y), coins });
 		}
 		const NpcAnimations* animations = GetNpcAnimations(npc.spritePath);
 		npc.hitRemaining = animations && (*animations)[NpcHitClip]
@@ -119,6 +119,8 @@ inline void ApplyPlayerHit(GameState& game, int damage, PlayerDirection directio
 		game.player.blockedAmount = damage - remainingDamage;
 		game.player.blockNoticeRemaining = Player::blockNoticeDuration;
 	}
+	game.player.kneeling = false;
+	game.player.kneelElapsed = 0.0f;
 	game.player.hitDirection = direction;
 	game.player.hitBlocked = blocked;
 	game.player.hitRemaining = Player::hitDuration;

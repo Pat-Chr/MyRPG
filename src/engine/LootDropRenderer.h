@@ -7,7 +7,7 @@
 #include <cmath>
 #include <numbers>
 
-#include "CoinDrops.h"
+#include "LootDrops.h"
 
 inline void RenderDroppedCoin(sf::RenderTarget& target, sf::Vector2f center, bool shimmer)
 {
@@ -31,9 +31,9 @@ inline void RenderDroppedCoin(sf::RenderTarget& target, sf::Vector2f center, boo
 	drawPart(1.0f, -1.0f, 1.0f, 3.0f, sf::Color(187, 116, 22));
 }
 
-inline void RenderCoinDrop(sf::RenderTarget& target, const CoinDrop& drop, sf::Vector2f position)
+inline void RenderLootDrop(sf::RenderTarget& target, const LootDrop& drop, sf::Vector2f position)
 {
-	const float progress = std::clamp(drop.elapsed / CoinDrop::landingDuration, 0.0f, 1.0f);
+	const float progress = std::clamp(drop.elapsed / LootDrop::landingDuration, 0.0f, 1.0f);
 	const float spread = 1.0f - (1.0f - progress) * (1.0f - progress);
 	const float jump = 22.0f * std::sin(progress * std::numbers::pi_v<float>);
 
@@ -46,7 +46,7 @@ inline void RenderCoinDrop(sf::RenderTarget& target, const CoinDrop& drop, sf::V
 
 	constexpr std::array<sf::Vector2f, 5> offsets{{ { -10.0f, 0.0f }, { 0.0f, 3.0f },
 		{ 10.0f, 0.0f }, { -5.0f, -5.0f }, { 5.0f, -5.0f } }};
-	const bool shimmer = progress >= 1.0f && std::fmod(drop.elapsed - CoinDrop::landingDuration, 1.6f) < 0.25f;
+	const bool shimmer = progress >= 1.0f && std::fmod(drop.elapsed - LootDrop::landingDuration, 1.6f) < 0.25f;
 	for (std::size_t i = 0; i < offsets.size(); ++i)
 	{
 		const sf::Vector2f center = position + offsets[i] * spread - sf::Vector2f{ 0.0f, jump };

@@ -7,9 +7,14 @@
 #include <random>
 #include <vector>
 
-inline constexpr double EnemyCoinDropChance = 0.3;
+inline constexpr double EnemyLootDropChance = 0.3;
 
-struct CoinDrop
+enum class LootType
+{
+	Coins
+};
+
+struct LootDrop
 {
 	static constexpr float landingDuration = 0.65f;
 	static constexpr float halfWidth = 16.0f;
@@ -20,12 +25,13 @@ struct CoinDrop
 	int amount;
 	float elapsed = 0.0f;
 	bool overflowReported = false;
+	LootType type = LootType::Coins;
 };
 
 template <typename RandomEngine>
-inline int RollEnemyCoinDrop(RandomEngine& random)
+inline int RollEnemyLootDrop(RandomEngine& random)
 {
-	if (!std::bernoulli_distribution(EnemyCoinDropChance)(random)) return 0;
+	if (!std::bernoulli_distribution(EnemyLootDropChance)(random)) return 0;
 	return std::uniform_int_distribution<int>(1, 5)(random);
 }
 
@@ -43,20 +49,25 @@ inline void UpdateCoinPickupNotices(std::vector<CoinPickupNotice>& notices, floa
 	std::erase_if(notices, [](const CoinPickupNotice& notice) { return notice.elapsed >= CoinPickupNotice::duration; });
 }
 
-inline void UpdateCoinDrops(std::vector<CoinDrop>& drops, float deltaTime)
+inline void UpdateLootDrops(std::vector<LootDrop>& drops, float deltaTime)
 {
-	for (CoinDrop& drop : drops) drop.elapsed += (std::max)(0.0f, deltaTime);
+	for (LootDrop& drop : drops) drop.elapsed += (std::max)(0.0f, deltaTime);
 }
 
-inline bool CollectCoinDrop(std::vector<CoinDrop>& drops, std::size_t index, std::uint64_t& balance)
+inline bool CollectLootDrop(std::vector<LootDrop>& drops, std::size_t index, std::uint64_t& balance)
 {
-	CoinDrop& drop = drops[index];
+	LootDrop& drop = drops[index];
+	if (drop.type != LootType::Coins)
+	{
+		std::fprintf(stderr, "Cannot collect unsupported loot type.\n");
+		return false;
+	}
 	const auto amount = static_cast<std::uint64_t>(drop.amount);
 	if (amount > (std::numeric_limits<std::uint64_t>::max)() - balance)
 	{
 		if (!drop.overflowReported)
 		{
-			std::fprintf(stderr, "Cannot collect coin drop: player coin balance would overflow.\n");
+			std::fprintf(stderr, "Cannot collect coin loot: player coin balance would overflow.\n");
 			drop.overflowReported = true;
 		}
 		return false;
