@@ -112,6 +112,19 @@ inline sf::Texture* GetCachedTexture(const std::string& path, TextureFiltering f
     return &created->second;
 }
 
+inline sf::Texture* GetLootBagTexture()
+{
+    static bool loadAttempted = false;
+    static sf::Texture* texture = nullptr;
+    if (!loadAttempted)
+    {
+        loadAttempted = true;
+        texture = GetCachedTexture("Assets/Items/loot_bag.png");
+        if (!texture) std::cerr << "Failed to load loot bag sprite sheet: Assets/Items/loot_bag.png\n";
+    }
+    return texture;
+}
+
 // Keeps bilinear filtering within a tile instead of sampling neighboring atlas regions.
 inline sf::Texture* GetCachedFilteredTile(const std::string& path, const sf::IntRect& rect)
 {
@@ -872,7 +885,10 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     RenderTriggerDebug(target, viewport, game);
 #endif
     for (const LootDrop& drop : game.lootDrops)
-        RenderLootDrop(target, drop, WorldToScreen(drop.x, drop.y, game, viewport));
+    {
+        const sf::Texture* bagTexture = drop.type == LootType::Bag ? GetLootBagTexture() : nullptr;
+        RenderLootDrop(target, drop, WorldToScreen(drop.x, drop.y, game, viewport), bagTexture);
+    }
 
     const auto renderPlayer = [&]()
     {
@@ -1127,6 +1143,50 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
                 target.draw(triggerText);
             }
 #endif
+        }
+    }
+
+    if (fontLoaded && !game.itemPickupNotices.empty())
+    {
+        const ItemPickupNotice& notice = game.itemPickupNotices.front();
+        sf::Texture* texture = nullptr;
+        if (!notice.iconLoadFailed)
+        {
+            texture = GetCachedTexture(notice.icon);
+            if (!texture)
+            {
+                std::cerr << "Failed to load item pickup icon: " << notice.icon << '\n';
+                notice.iconLoadFailed = true;
+            }
+        }
+        const std::string message = notice.name + " erhalten";
+        sf::Text text(overlayFont, sf::String::fromUtf8(message.begin(), message.end()), 20);
+        text.setFillColor(sf::Color::White);
+        const float maxTextWidth = (std::max)(1.0f, static_cast<float>(viewport.width) - 116.0f);
+        const sf::FloatRect bounds = text.getLocalBounds();
+        const float scale = bounds.size.x > maxTextWidth ? maxTextWidth / bounds.size.x : 1.0f;
+        text.setScale({ scale, scale });
+        const float textWidth = bounds.size.x * scale;
+        const float panelWidth = textWidth + 76.0f;
+        const float panelX = (static_cast<float>(viewport.width) - panelWidth) * 0.5f;
+        sf::RectangleShape panel({ panelWidth, 56.0f });
+        panel.setPosition({ panelX, 50.0f });
+        panel.setFillColor(sf::Color(18, 24, 35, 225));
+        panel.setOutlineColor(sf::Color(199, 186, 128));
+        panel.setOutlineThickness(1.0f);
+        target.draw(panel);
+        text.setPosition({ panelX + 14.0f - bounds.position.x * scale,
+                           78.0f - (bounds.position.y + bounds.size.y * 0.5f) * scale });
+        target.draw(text);
+        if (texture)
+        {
+            const auto size = texture->getSize();
+            const float iconScale = 36.0f / static_cast<float>((std::max)(size.x, size.y));
+            sf::Sprite icon(*texture);
+            icon.setScale({ iconScale, iconScale });
+            icon.setPosition({ panelX + 28.0f + textWidth + (36.0f - size.x * iconScale) * 0.5f,
+                               60.0f + (36.0f - size.y * iconScale) * 0.5f });
+            target.draw(icon);
         }
     }
 

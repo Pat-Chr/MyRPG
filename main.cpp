@@ -21,6 +21,7 @@
 #include "src/engine/GameEngine.h"
 #include "src/engine/GameLoopSupport.h"
 #include "src/engine/GameRenderer.h"
+#include "src/engine/InventoryMenu.h"
 #include "src/engine/MainMenu.h"
 #include "src/engine/PauseMenu.h"
 #include "src/engine/SaveGameStore.h"
@@ -111,6 +112,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         return 1;
     }
     PauseMenu pauseMenu;
+    InventoryMenu inventoryMenu;
 
     GameState game{};
     DialogueBox dialogue;
@@ -149,7 +151,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     const auto getSavePosition = [](const GameState& state, const std::string& name, double seconds, bool complete)
     {
         return SaveGamePosition{ std::filesystem::path(state.activeMapPath).filename().string(),
-            state.player.x, state.player.y, name, seconds, complete, state.player.health, state.player.coins };
+            state.player.x, state.player.y, name, seconds, complete, state.player.health, state.player.coins, state.inventory };
     };
     // Activates an existing or loaded slot and resets the menu selection to a defined
     // state for a later return to the menu.
@@ -161,6 +163,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         playtimeComplete = complete;
         mainMenu.Reset();
         pauseMenu.Close();
+        inventoryMenu.Close();
         saveListFromPause = false;
         inMainMenu = false;
         frameClock.restart();
@@ -199,6 +202,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         }
         game.player.health = position.health;
         game.player.coins = position.coins;
+        game.inventory = std::move(position.inventory);
         beginGame(id, std::move(position.name), position.playtimeSeconds.value_or(0.0), position.playtimeComplete);
         return true;
     };
@@ -439,7 +443,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     while (window.isOpen())
     {
         const auto elapsedPlayMicroseconds = playtimeClock.restart().asMicroseconds();
-        if (!inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
+        if (!inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
             playtimeSeconds += static_cast<double>(elapsedPlayMicroseconds) / 1000000.0;
         bool dialogueClosedThisFrame = false;
         const auto finishDialogue = [&](bool completed)
@@ -475,7 +479,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             std::optional<sf::Event::KeyPressed> controllerKey;
             if (window.hasFocus() && !nightFadeActive && !settingsMenu.IsBinding())
             {
-                const bool menu = inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen();
+                const bool menu = inMainMenu || pauseMenu.IsOpen() || inventoryMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen();
                 if (const auto translated = controllerInput.Translate(*event, settingsMenu.GetSettings(), menu))
                 {
                     controllerKey.emplace();
@@ -534,7 +538,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     continue;
                 }
 
-                if (inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen() ||
+                if (inMainMenu || pauseMenu.IsOpen() || inventoryMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen() ||
                     key->code == sf::Keyboard::Key::Escape)
                 {
                     soundEffects.PlayClick();
@@ -565,6 +569,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 {
                     handlePauseMenuAction(pauseMenu.HandleKey(key->code));
                 }
+                else if (inventoryMenu.IsOpen())
+                {
+                    inventoryMenu.HandleKey(key->code);
+                    if (!inventoryMenu.IsOpen()) dialogueClosedThisFrame = true;
+                }
                 else if (dialogue.IsOpen())
                 {
                     if (dialogue.IsChoice()) finishSaveChoice(dialogue.HandleChoiceKey(key->code));
@@ -577,6 +586,17 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 else if (key->code == sf::Keyboard::Key::Escape)
                 {
                     openPauseMenu();
+                }
+                else if (key->code == sf::Keyboard::Key::I && !IsMapTransitionActive(game))
+                {
+                    std::string error;
+                    if (inventoryMenu.Open(game.inventory, error))
+                    {
+                        SetMovementState(game.input, false, false, false, false);
+                        game.player.moving = false;
+                        soundEffects.PlayClick();
+                    }
+                    else showSaveGameError(error);
                 }
 #ifdef MYRPG_MAP_EDITOR
                 // The editor is available directly in Debug; in Release, saved authorization
@@ -611,7 +631,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                 else if (key->code == sf::Keyboard::Key::E)
                 {
                     bool collectedCoins = false;
-                    MapObject* npc = InteractWithWorld(game, collectedCoins);
+                    std::string lootError;
+                    MapObject* npc = InteractWithWorld(game, collectedCoins, lootError);
+                    if (!lootError.empty()) showSaveGameError(lootError);
                     if (collectedCoins) soundEffects.PlayCoinPickup();
                     if (npc)
                     {
@@ -662,7 +684,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     // Converts window pixels to logical game coordinates so clicks
                     // are evaluated correctly with scaling and letterbox borders.
                     const sf::Vector2f position = window.mapPixelToCoords(mouseButton->position);
-                    if (inMainMenu || pauseMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen())
+                    if (inMainMenu || pauseMenu.IsOpen() || inventoryMenu.IsOpen() || saveListOpen || dialogue.IsOpen() || settingsMenu.IsOpen())
                     {
                         soundEffects.PlayClick();
                     }
@@ -682,6 +704,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     else if (pauseMenu.IsOpen())
                     {
                         handlePauseMenuAction(pauseMenu.HandleClick(position, baseResolution));
+                    }
+                    else if (inventoryMenu.IsOpen())
+                    {
+                        inventoryMenu.HandleClick(position);
                     }
                     else if (dialogue.IsOpen())
                     {
@@ -703,7 +729,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // Movement is possible only in active gameplay with menus and dialogues closed.
         // When focus is lost, all directions become false and the character stops immediately.
-        const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
+        const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
             !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
         const GameSettings currentSettings = settingsMenu.GetSettings();
         const auto joystick = hasFocus && currentSettings.controllerEnabled ? ControllerInput::ActiveJoystick(currentSettings) : std::nullopt;
@@ -730,7 +756,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             nightFadeTime += (std::min)(deltaTime, 0.05f);
             if (nightFadeTime >= nightFadeDuration) nightFadeActive = false;
         }
-        const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
+        const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
             !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
         if (gameplaySimulationActive)
         {
@@ -801,6 +827,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             else if (settingsMenu.IsOpen())
             {
                 settingsMenu.Draw(window, baseResolution);
+            }
+            else if (inventoryMenu.IsOpen())
+            {
+                inventoryMenu.Draw(window, baseResolution);
             }
             else if (dialogue.IsOpen())
             {

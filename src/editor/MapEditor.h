@@ -10,6 +10,7 @@
 #include <SFML/Window/Keyboard.hpp>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <functional>
@@ -88,6 +89,11 @@ public:
 						if (text->unicode == 8 && !triggerNameInput.empty()) triggerNameInput.pop_back();
 						else if (text->unicode >= 32 && text->unicode < 127 && triggerNameInput.size() < 64) triggerNameInput += static_cast<char>(text->unicode);
 					}
+					else if (healthInputOpen)
+					{
+						if (text->unicode == 8 && !healthInput.empty()) healthInput.pop_back();
+						else if (text->unicode >= '0' && text->unicode <= '9' && healthInput.size() < 10) healthInput += static_cast<char>(text->unicode);
+					}
 					else if (renameNpcOpen)
 					{
 						if (text->unicode == 8 && !npcNameInput.isEmpty()) npcNameInput.erase(npcNameInput.getSize() - 1);
@@ -152,7 +158,7 @@ public:
 				{
 					const sf::Vector2f position = EditorPosition(window, wheel->position);
 					lastWallPosition.reset();
-					if (renameTriggerOpen || renameNpcOpen) continue;
+					if (renameTriggerOpen || renameNpcOpen || healthInputOpen) continue;
 					if (pickingTarget)
 					{
 						if (IsMapArea(position)) zoom = std::clamp(zoom * (wheel->delta > 0 ? 1.2f : 1.0f / 1.2f), 0.25f, 4.0f);
@@ -184,7 +190,7 @@ public:
 				}
 			}
 			const float panDelta = panClock.restart().asSeconds();
-			if (window.hasFocus() && !mapPropertiesOpen && !renameTriggerOpen && !renameNpcOpen)
+			if (window.hasFocus() && !mapPropertiesOpen && !renameTriggerOpen && !renameNpcOpen && !healthInputOpen)
 			{
 				float panX = static_cast<float>(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Right)) -
 					static_cast<float>(sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A) || sf::Keyboard::isKeyPressed(sf::Keyboard::Key::Left));
@@ -222,9 +228,9 @@ private:
 	std::optional<sf::Vector2f> lastWallPosition;
 	bool mapPropertiesOpen = false;
 	int mapWeatherOffset = 0;
-	bool renameTriggerOpen = false, renameNpcOpen = false;
+	bool renameTriggerOpen = false, renameNpcOpen = false, healthInputOpen = false;
 	bool editingWalkingArea = false;
-	std::string triggerNameInput;
+	std::string triggerNameInput, healthInput;
 	sf::String npcNameInput;
 	bool pickingTarget = false;
 	MapData targetMap;
@@ -576,7 +582,7 @@ private:
 	float ObjectPanelHeight() const
 	{
 		return mode == Mode::Select && selectedObject < document.map.objects.size() &&
-			document.map.objects[selectedObject].type == MapObjectType::Npc ? 490.0f : 200.0f;
+			document.map.objects[selectedObject].type == MapObjectType::Npc ? 540.0f : 200.0f;
 	}
 	// Checks if the given position is over the object panel.
 	bool IsOverObjectPanel(sf::Vector2f position) const
@@ -833,6 +839,34 @@ private:
 		if (object.npcName != name) { object.npcName = name; document.dirty = true; }
 		renameNpcOpen = false;
 	}
+	void ConfirmNpcHealth()
+	{
+		if (selectedObject >= document.map.objects.size() || document.map.objects[selectedObject].type != MapObjectType::Npc)
+		{
+			Error("Bitte zuerst einen NPC auswählen.");
+			return;
+		}
+		std::optional<int> value;
+		if (!healthInput.empty())
+		{
+			int parsed = 0;
+			const auto result = std::from_chars(healthInput.data(), healthInput.data() + healthInput.size(), parsed);
+			if (result.ec != std::errc{} || result.ptr != healthInput.data() + healthInput.size() || parsed <= 0)
+			{
+				Error("HP muss eine positive ganze Zahl sein, oder leer für den Standardwert.");
+				return;
+			}
+			value = parsed;
+		}
+		auto& object = document.map.objects[selectedObject];
+		if (object.healthOverride != value)
+		{
+			object.healthOverride = value;
+			object.health = value.value_or(DefaultNpcHealth(object));
+			document.dirty = true;
+		}
+		healthInputOpen = false;
+	}
 	void HandleTriggerPanelClick(int x, int y)
 	{
 		// Handles clicks on the trigger panel area, ignoring clicks outside the trigger name input button
@@ -1047,6 +1081,7 @@ private:
 			do { id = "object_" + std::to_string(number++); } while (document.HasUsedId(id));
 			MapObject object{ id, newType, position.x + offset.x, position.y + offset.y, browser.selected, newSolid };
 			ApplyNpcAssetDefaults(object);
+			if (object.type == MapObjectType::Npc) object.health = DefaultNpcHealth(object);
 			if (tile)
 			{
 				object.hasTile = true;
@@ -1173,10 +1208,10 @@ private:
 	void HandleKey(sf::Keyboard::Key key, sf::RenderWindow& window)
 	{
 		// Handles keyboard input for editor controls, dialogues, and mode toggling
-		if (renameTriggerOpen || renameNpcOpen)
+		if (renameTriggerOpen || renameNpcOpen || healthInputOpen)
 		{
-			if (key == sf::Keyboard::Key::Escape) { renameTriggerOpen = false; renameNpcOpen = false; }
-			else if (key == sf::Keyboard::Key::Enter) { if (renameTriggerOpen) ConfirmTriggerName(); else ConfirmNpcName(); }
+			if (key == sf::Keyboard::Key::Escape) { renameTriggerOpen = false; renameNpcOpen = false; healthInputOpen = false; }
+			else if (key == sf::Keyboard::Key::Enter) { if (renameTriggerOpen) ConfirmTriggerName(); else if (renameNpcOpen) ConfirmNpcName(); else ConfirmNpcHealth(); }
 			return;
 		}
 		if (pickingTarget)
@@ -1262,7 +1297,11 @@ private:
 		type = type == MapObjectType::Scenery ? MapObjectType::Ground : type == MapObjectType::Ground ? MapObjectType::Wall : type == MapObjectType::Wall ? MapObjectType::Npc : MapObjectType::Scenery;
 		if (object)
 		{
-			if (type == MapObjectType::Npc) ApplyNpcAssetDefaults(*object);
+			if (type == MapObjectType::Npc)
+			{
+				ApplyNpcAssetDefaults(*object);
+				object->health = object->healthOverride.value_or(DefaultNpcHealth(*object));
+			}
 			if (type == MapObjectType::Scenery || type == MapObjectType::Ground)
 			{
 				object->x = SnapToGrid(object->x, 64);
@@ -1303,12 +1342,12 @@ private:
 		}
 		const sf::Vector2f position = EditorPosition(window, event.position);
 		const int x = static_cast<int>(position.x), y = static_cast<int>(position.y);
-		if (renameTriggerOpen || renameNpcOpen)
+		if (renameTriggerOpen || renameNpcOpen || healthInputOpen)
 		{
 			if (event.button == sf::Mouse::Button::Left && y >= 460 && y < 500)
 			{
-				if (x >= 450 && x < 625) { if (renameTriggerOpen) ConfirmTriggerName(); else ConfirmNpcName(); }
-				else if (x >= 655 && x < 830) { renameTriggerOpen = false; renameNpcOpen = false; }
+				if (x >= 450 && x < 625) { if (renameTriggerOpen) ConfirmTriggerName(); else if (renameNpcOpen) ConfirmNpcName(); else ConfirmNpcHealth(); }
+				else if (x >= 655 && x < 830) { renameTriggerOpen = false; renameNpcOpen = false; healthInputOpen = false; }
 			}
 			return;
 		}
@@ -1347,12 +1386,24 @@ private:
 		{
 			if (event.button == sf::Mouse::Button::Left && mode == Mode::Select &&
 				document.map.objects[selectedObject].type == MapObjectType::Npc && x >= 970 && x < 1270 &&
+				y >= 560 + PanelOffset && y < 594 + PanelOffset)
+			{
+				const auto& object = document.map.objects[selectedObject];
+				healthInput = object.healthOverride ? std::to_string(*object.healthOverride) : "";
+				healthInputOpen = true;
+				panning = draggingObject = false;
+				sheetWindow.reset();
+				sheetDragging = sheetPanning = false;
+			}
+			else if (event.button == sf::Mouse::Button::Left && mode == Mode::Select &&
+				document.map.objects[selectedObject].type == MapObjectType::Npc && x >= 970 && x < 1270 &&
 				y >= 435 + PanelOffset && y < 555 + PanelOffset)
 			{
 				auto& object = document.map.objects[selectedObject];
 				bool& flag = y < 465 + PanelOffset ? object.infiniteHealth : y < 495 + PanelOffset ? object.passive :
 					y < 525 + PanelOffset ? object.enemy : object.savepoint;
 				flag = !flag;
+				if (!object.healthOverride) object.health = DefaultNpcHealth(object);
 				document.dirty = true;
 			}
 			else if (event.button == sf::Mouse::Button::Left && mode == Mode::Select &&
@@ -1627,7 +1678,7 @@ private:
 	}
 	std::string TooltipAt(sf::Vector2f position) const
 	{
-		if (pickingTarget || renameTriggerOpen || renameNpcOpen) return {};
+		if (pickingTarget || renameTriggerOpen || renameNpcOpen || healthInputOpen) return {};
 		if (mapPropertiesOpen)
 		{
 			if (position.x >= 420.0f && position.x < 860.0f && position.y >= 140.0f && position.y < 660.0f)
@@ -1789,7 +1840,7 @@ private:
 			Label(window, font, "Klick: Zielposition setzen. Esc: abbrechen. WASD/Pfeile oder Mitteltaste: Ansicht bewegen. Mausrad: Zoom.", 10, 66, 14, ink);
 			return;
 		}
-		const RibbonButton* hovered = !mapPropertiesOpen && !renameTriggerOpen && !renameNpcOpen && window.hasFocus() ?
+		const RibbonButton* hovered = !mapPropertiesOpen && !renameTriggerOpen && !renameNpcOpen && !healthInputOpen && window.hasFocus() ?
 			RibbonButtonAt(EditorPosition(window, sf::Mouse::getPosition(window))) : nullptr;
 		const RibbonButton* activeMode = nullptr;
 		for (const RibbonButton& button : RibbonButtons)
@@ -1873,6 +1924,9 @@ private:
 			checkbox(465, object->passive, "Passiv (greift nicht an)");
 			checkbox(495, object->enemy, "Enemy");
 			checkbox(525, object->savepoint, "Savepoint");
+			FillRect(window, { { 970, 560 + PanelOffset }, { 300, 34 } }, sf::Color(65, 70, 80));
+			const std::string hp = object->healthOverride ? std::to_string(*object->healthOverride) + " (eigen)" : std::to_string(DefaultNpcHealth(*object)) + " (Standard)";
+			Label(window, font, "HP: " + hp + " - bearbeiten", 978, 569 + PanelOffset, 13);
 		}
 	}
 	void DrawTriggerPanel(sf::RenderWindow& window, const sf::Font& font) const
@@ -1955,17 +2009,18 @@ private:
 	void DrawRenameTriggerDialogue(sf::RenderWindow& window, const sf::Font& font) const
 	{
 		// Draws the rename dialogue window for triggers or NPC names
-		if (!renameTriggerOpen && !renameNpcOpen) return;
+		if (!renameTriggerOpen && !renameNpcOpen && !healthInputOpen) return;
 		auto rectangle = [&](float x, float y, float width, float height, sf::Color color)
 		{
 			sf::RectangleShape shape({ width, height }); shape.setPosition({ x, y }); shape.setFillColor(color); window.draw(shape);
 		};
 		rectangle(420, 270, 440, 250, sf::Color(28, 31, 37, 250));
 		rectangle(420, 270, 440, 48, sf::Color(48, 52, 60));
-		Label(window, font, renameNpcOpen ? "NPC-NAME" : "TRIGGER UMBENENNEN", 440, 285, 18);
-		Label(window, font, renameNpcOpen ? "Anzeigename (bis zu 32 Zeichen, leer = kein Name):" : "Name (Buchstaben, Ziffern, _ und -):", 450, 335, 14);
+		Label(window, font, healthInputOpen ? "NPC-HP" : renameNpcOpen ? "NPC-NAME" : "TRIGGER UMBENENNEN", 440, 285, 18);
+		Label(window, font, healthInputOpen ? "Positive HP eingeben; leer = Standard:" : renameNpcOpen ? "Anzeigename (bis zu 32 Zeichen, leer = kein Name):" : "Name (Buchstaben, Ziffern, _ und -):", 450, 335, 14);
 		rectangle(450, 365, 380, 36, sf::Color(65, 70, 80));
-		if (renameNpcOpen)
+		if (healthInputOpen) Label(window, font, healthInput + "_", 458, 374, 14);
+		else if (renameNpcOpen)
 		{
 			sf::Text input(font, npcNameInput + sf::String("_"), 14);
 			while (input.getLocalBounds().size.x > 360.0f && input.getCharacterSize() > 8) input.setCharacterSize(input.getCharacterSize() - 1);

@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "GameTypes.h"
+#include "Inventory.h"
 #include "UserDataFiles.h"
 
 struct SaveGamePosition
@@ -22,6 +23,7 @@ struct SaveGamePosition
 	bool playtimeComplete = false;
 	int health = Player::maxHealth;
 	std::uint64_t coins = 0;
+	std::vector<std::string> inventory;
 };
 
 struct SaveGameSlot
@@ -142,6 +144,16 @@ public:
 			}
 			loaded.coins = field.get<std::uint64_t>();
 		}
+		if (document.contains("inventory"))
+		{
+			const auto& items = document["inventory"];
+			if (!items.is_array()) { error = "Der Spielstand enthält ein ungültiges Inventar."; return false; }
+			for (const auto& item : items)
+			{
+				if (!item.is_string() || !IsValidItemId(item.get<std::string>())) { error = "Der Spielstand enthält eine ungültige Item-ID."; return false; }
+				loaded.inventory.push_back(item.get<std::string>());
+			}
+		}
 		loaded.mapFile = document["map"].get<std::string>();
 		if (document.contains("name")) loaded.name = document["name"].get<std::string>();
 		if (!IsMapFileName(loaded.mapFile))
@@ -205,10 +217,16 @@ private:
 			error = "Die aktuelle Karte oder Spielerposition kann nicht gespeichert werden.";
 			return false;
 		}
+		if (!std::all_of(position.inventory.begin(), position.inventory.end(), IsValidItemId))
+		{
+			error = "Das Inventar enthält eine ungültige Item-ID.";
+			return false;
+		}
 		std::filesystem::path path;
 		if (!ResolveSlot(id, path, error)) return false;
 		nlohmann::json document{ { "version", Version }, { "map", position.mapFile },
 			{ "x", position.x }, { "y", position.y }, { "health", position.health }, { "coins", position.coins } };
+		document["inventory"] = position.inventory;
 		if (!position.name.empty()) document["name"] = position.name;
 		if (position.playtimeSeconds)
 		{

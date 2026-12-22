@@ -481,7 +481,7 @@ private:
 	{
 		return a.id == b.id && a.type == b.type && a.x == b.x && a.y == b.y && a.spritePath == b.spritePath && a.solid == b.solid &&
 			   a.npcName == b.npcName && a.walkingAreaEnabled == b.walkingAreaEnabled && a.walkingCells == b.walkingCells &&
-			   a.health == b.health && a.infiniteHealth == b.infiniteHealth && a.passive == b.passive && a.enemy == b.enemy && a.savepoint == b.savepoint &&
+			   a.healthOverride == b.healthOverride && a.infiniteHealth == b.infiniteHealth && a.passive == b.passive && a.enemy == b.enemy && a.savepoint == b.savepoint &&
 			   a.hasTile == b.hasTile && (!a.hasTile || (a.tileX == b.tileX && a.tileY == b.tileY && a.tileWidth == b.tileWidth && a.tileHeight == b.tileHeight));
 	}
 	static std::string Format(const MapObject& object)
@@ -494,7 +494,8 @@ private:
 		if (!object.npcName.empty()) stream << " name=" << EncodeObjectName(object.npcName);
 		if (object.type == MapObjectType::Npc)
 		{
-			stream << " health=" << object.health << " infinite_health=" << (object.infiniteHealth ? 1 : 0)
+			if (object.healthOverride) stream << " health=" << *object.healthOverride;
+			stream << " infinite_health=" << (object.infiniteHealth ? 1 : 0)
 				<< " passive=" << (object.passive ? 1 : 0) << " enemy=" << (object.enemy ? 1 : 0)
 				<< " savepoint=" << (object.savepoint ? 1 : 0);
 			if (object.walkingAreaEnabled) stream << " walking_area=1";

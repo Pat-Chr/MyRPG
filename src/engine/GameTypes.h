@@ -4,6 +4,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <deque>
 #include <optional>
 #include <string>
 #include <utility>
@@ -178,6 +179,7 @@ struct MapObject
 	float npcAttackElapsed = 0.0f;
 	int health = 100;
 	int level = 1;
+	std::optional<int> healthOverride;
 	bool infiniteHealth = false;
 	bool passive = true;
 	bool enemy = false;
@@ -296,6 +298,7 @@ struct GameState
 {
 	// Current player state.
 	Player player;
+	std::vector<std::string> inventory;
 
 	// Current input state.
 	InputState input;
@@ -318,6 +321,7 @@ struct GameState
 	std::vector<DamageNumber> damageNumbers;
 	std::vector<LootDrop> lootDrops;
 	std::vector<CoinPickupNotice> coinPickupNotices;
+	std::deque<ItemPickupNotice> itemPickupNotices;
 	float healthWarningTime = 0.0f;
 	std::size_t enemyHits = 0;
 };

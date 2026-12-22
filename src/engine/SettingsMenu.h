@@ -239,7 +239,7 @@ public:
 		overlay.setFillColor(sf::Color(0, 0, 0, 170));
 		target.draw(overlay);
 
-		const float panelHeight = controllerMenu ? 740.0f : 400.0f;
+		const float panelHeight = controllerMenu ? 780.0f : 400.0f;
 		sf::RectangleShape panel({ 620.0f, panelHeight });
 		panel.setOrigin({ 310.0f, panelHeight * 0.5f });
 		panel.setPosition({ width * 0.5f, height * 0.5f });
@@ -320,7 +320,7 @@ private:
 	static sf::FloatRect SettingBounds(int index, sf::Vector2u resolution, bool controllerMenu)
 	{
 		return { { static_cast<float>(resolution.x) * 0.5f - 280.0f,
-			static_cast<float>(resolution.y) * 0.5f + (controllerMenu ? -305.0f : -135.0f) + index * 39.0f }, { 560.0f, 34.0f } };
+			static_cast<float>(resolution.y) * 0.5f + (controllerMenu ? -325.0f : -135.0f) + index * 39.0f }, { 560.0f, 34.0f } };
 	}
 
 	sf::Font font;

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "test_potion",
+  "name": "Test Potion",
+  "type": "consumable",
+  "description": "A placeholder potion for validating the item asset format.",
+  "icon": "test_potion.png",
+  "properties": {
+    "effect": "heal",
+    "amount": 25
+  }
+}

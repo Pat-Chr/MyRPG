@@ -103,6 +103,8 @@
     <ClInclude Include="src\editor\MapDocument.h" />
     <ClInclude Include="src\editor\MapEditor.h" />
     <ClInclude Include="src\engine\AnimationLoader.h" />
+    <ClInclude Include="src\engine\Inventory.h" />
+    <ClInclude Include="src\engine\InventoryMenu.h" />
     <ClInclude Include="src\engine\LootDropRenderer.h" />
     <ClInclude Include="src\engine\LootDrops.h" />
     <ClInclude Include="src\engine\Combat.h" />
@@ -149,6 +151,7 @@
     <None Include="Assets\Animations\Characters\player.anim" />
     <None Include="Assets\Animations\Characters\TrainingDummy1.anim" />
     <None Include="Assets\Dialogues\Karl Nickel.json" />
+    <None Include="Assets\Items\test_potion.json" />
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Combat\damage_numbers.vert" />
     <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />

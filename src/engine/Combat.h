@@ -39,6 +39,11 @@ inline void ApplyNpcAssetDefaults(MapObject& npc)
 	}
 }
 
+inline int DefaultNpcHealth(const MapObject& npc)
+{
+	return npc.enemy ? npc.level * 10 : 100;
+}
+
 // Tests whether a living enemy NPC overlaps the player's forward-facing melee area.
 inline bool IsNpcInPlayerAttackRange(const Player& player, const MapObject& npc)
 {
@@ -80,9 +85,12 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool ful
 		if (!IsNpcAlive(npc))
 		{
 			static std::mt19937 random(std::random_device{}());
-			const int coins = RollEnemyLootDrop(random);
-			if (coins > 0)
-				game.lootDrops.push_back({ npc.x, Player::HitboxCenterY(npc.y), coins });
+			if (const auto loot = RollEnemyLootDrop(random))
+			{
+				LootDrop drop{ npc.x, Player::HitboxCenterY(npc.y), loot->amount };
+				drop.type = loot->type;
+				game.lootDrops.push_back(drop);
+			}
 		}
 		const NpcAnimations* animations = GetNpcAnimations(npc.spritePath);
 		npc.hitRemaining = animations && (*animations)[NpcHitClip]

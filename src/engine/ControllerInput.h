@@ -116,6 +116,7 @@ public:
 				case ControllerAction::DeleteSave: return Key::Delete;
 				case ControllerAction::NewSave: return Key::N;
 				case ControllerAction::LoadSave: return Key::L;
+				case ControllerAction::Inventory: return Key::I;
 				default: return std::nullopt;
 				}
 			}

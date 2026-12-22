@@ -13,6 +13,7 @@
 #include "AnimationLoader.h"
 #include "EnemyAI.h"
 #include "GameTypes.h"
+#include "Inventory.h"
 #include "MagicEffectRegistry.h"
 #include "MapLoader.h"
 
@@ -175,6 +176,7 @@ inline void UpdateMapTransition(GameState& game, float deltaTime)
             game.damageNumbers.clear();
             game.lootDrops.clear();
             game.coinPickupNotices.clear();
+            game.itemPickupNotices.clear();
             game.player.blockNoticeRemaining = 0.0f;
             game.cameraShake = CameraShakeState{};
             game.lastTriggeredEvent = "MapLoaded: " + game.activeMap.id;
@@ -334,6 +336,7 @@ inline void InitializeGameState(GameState& game)
     game.player.y = 576.0f;
     game.player.health = Player::maxHealth;
     game.player.coins = 0;
+    game.inventory.clear();
     game.player.direction = PlayerDirection::Down;
     game.player.moving = false;
     game.player.attacking = false;
@@ -351,6 +354,7 @@ inline void InitializeGameState(GameState& game)
     game.damageNumbers.clear();
     game.lootDrops.clear();
     game.coinPickupNotices.clear();
+    game.itemPickupNotices.clear();
     game.cameraShake = CameraShakeState{};
 
     constexpr const char* startMapPath = "Assets/Maps/Town1.map";
@@ -433,7 +437,9 @@ inline bool IsLootDropBlockingMovement(const GameState& game, float fromX, float
     {
         const float dx = fromX - drop.x, dy = startY - drop.y;
         const float moveX = toX - fromX, moveY = endY - startY;
-        const float limitX = half + LootDrop::halfWidth, limitY = half + LootDrop::halfHeight;
+        const float dropHalfWidth = drop.type == LootType::Bag ? 32.0f : LootDrop::halfWidth;
+        const float dropHalfHeight = drop.type == LootType::Bag ? 32.0f : LootDrop::halfHeight;
+        const float limitX = half + dropHalfWidth, limitY = half + dropHalfHeight;
         if (std::abs(dx) < limitX && std::abs(dy) < limitY)
         {
             if (dx * moveX + dy * moveY < 0.0f) return true;
@@ -590,9 +596,10 @@ inline bool StartPlayerKneel(GameState& game)
 }
 
 // Interacts with the closest NPC or landed coin drop in the player's view.
-inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins)
+inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins, std::string& error)
 {
     collectedCoins = false;
+    error.clear();
     if (IsMapTransitionActive(game) || game.player.hitRemaining > 0.0f || game.player.kneeling ||
         !game.pendingMonologue.empty() || game.monologueOriginalDirection) return nullptr;
 
@@ -641,11 +648,22 @@ inline MapObject* InteractWithWorld(GameState& game, bool& collectedCoins)
     }
     if (closestLoot)
     {
-        const auto amount = static_cast<std::uint64_t>(game.lootDrops[*closestLoot].amount);
+        const bool isCoinDrop = game.lootDrops[*closestLoot].type == LootType::Coins;
+        const auto amount = isCoinDrop ? static_cast<std::uint64_t>(game.lootDrops[*closestLoot].amount) : 0;
+        ItemDefinition item;
+        if (!isCoinDrop && !LoadItemDefinition("test_potion", item, error)) return nullptr;
         if (CollectLootDrop(game.lootDrops, *closestLoot, game.player.coins))
         {
-            game.coinPickupNotices.push_back({ amount });
-            collectedCoins = true;
+            if (isCoinDrop)
+            {
+                game.coinPickupNotices.push_back({ amount });
+                collectedCoins = true;
+            }
+            else
+            {
+                game.inventory.push_back(item.id);
+                game.itemPickupNotices.push_back({ item.name, item.icon });
+            }
             StartPlayerKneel(game);
         }
         return nullptr;
@@ -868,6 +886,7 @@ inline void UpdateGame(GameState& game, float deltaTime)
     }
 
     UpdateCoinPickupNotices(game.coinPickupNotices, deltaTime);
+    UpdateItemPickupNotices(game.itemPickupNotices, deltaTime);
     UpdateLootDrops(game.lootDrops, deltaTime);
     game.player.hitRemaining = (std::max)(0.0f, game.player.hitRemaining - deltaTime);
     game.player.hitFlashRemaining = (std::max)(0.0f, game.player.hitFlashRemaining - deltaTime);

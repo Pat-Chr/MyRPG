@@ -21,12 +21,12 @@ struct ControllerDeviceId
 
 enum class ControllerAction : std::size_t
 {
-	Up, Down, Left, Right, Sprint, Attack, Interact, Magic, Pause, DeleteSave, NewSave, LoadSave, Count
+	Up, Down, Left, Right, Sprint, Attack, Interact, Magic, Pause, DeleteSave, NewSave, LoadSave, Inventory, Count
 };
 
 inline constexpr std::array<const char*, static_cast<std::size_t>(ControllerAction::Count)> controllerActionNames{
 	"Hoch", "Runter", "Links", "Rechts", "Sprint", "Schlag", "Interaktion / Bestätigen",
-	"Magie", "Pause / Zurück", "Spielstand löschen", "Neuer Spielstand", "Spielstand laden"
+	"Magie", "Pause / Zurück", "Spielstand löschen", "Neuer Spielstand", "Spielstand laden", "Inventar"
 };
 
 struct ControllerAxisBinding
@@ -47,7 +47,7 @@ struct GameSettings
 	bool controllerEnabled = false;
 	std::optional<ControllerDeviceId> controllerDevice;
 	std::array<int, static_cast<std::size_t>(ControllerAction::Count)> controllerButtons{
-		-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
+		-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1
 	};
 	std::array<std::optional<ControllerAxisBinding>, controllerDirectionCount> controllerAxes{};
 #if defined(MYRPG_MAP_EDITOR) && !defined(_DEBUG)
@@ -130,12 +130,12 @@ public:
 		if (document.contains("controller_buttons"))
 		{
 			const auto& saved = document["controller_buttons"];
-			if (!saved.is_array() || saved.size() != buttons.size())
+			if (!saved.is_array() || (saved.size() != buttons.size() && saved.size() != buttons.size() - 1))
 			{
 				error = "Die Einstellungsdatei enthält eine ungültige Controller-Belegung.";
 				return false;
 			}
-			for (std::size_t i = 0; i < buttons.size(); ++i)
+			for (std::size_t i = 0; i < saved.size(); ++i)
 			{
 				if (!saved[i].is_number_integer() || saved[i] < -1 || saved[i] >= sf::Joystick::ButtonCount)
 				{

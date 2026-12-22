@@ -355,6 +355,7 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 							return false;
 						}
 						hasHealth = true;
+						object.healthOverride = object.health;
 					}
 					else if (token.starts_with("tile="))
 					{
@@ -404,6 +405,8 @@ inline bool TryLoadMapFromFile(const std::string& filePath, MapData& outMap)
 						return false;
 					}
 				}
+				if (object.type == MapObjectType::Npc && !object.healthOverride)
+					object.health = DefaultNpcHealth(object);
 				loadedMap.objects.push_back(object);
 			}
 			else
