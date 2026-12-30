@@ -5,6 +5,7 @@
 #include <numbers>
 #include <random>
 #include <utility>
+#include <set>
 
 #include "Combat.h"
 #include "GameTypes.h"
@@ -17,11 +18,14 @@ inline constexpr float EnemyVisionHalfAngle = 50.0f * std::numbers::pi_v<float> 
 inline constexpr float EnemyAttackRange = 40.0f;
 inline constexpr float EnemyAttackRangeTolerance = 0.001f;
 inline constexpr float EnemyChaseSpeed = 180.0f;
-inline constexpr float EnemyAggroDuration = 10.0f;
+inline constexpr float EnemyAggroLossRadius = EnemyDetectionRadius * 3.0f;
+inline constexpr float EnemyAggroLossDelay = 10.0f;
 inline constexpr float EnemyDetectionDelay = 1.0f;
 inline constexpr float EnemyImmediateMarkerDuration = 0.5f;
 inline constexpr float EnemyReturnSpeed = 90.0f;
 inline constexpr int EnemyAttackDamage = 10;
+inline constexpr float WallGridCellSize = 64.0f;
+inline constexpr float WallGridSearchRadius = EnemyDetectionRadius * 2.0f;
 
 inline bool IsActiveEnemy(const MapObject& npc)
 {
@@ -45,32 +49,62 @@ struct WallSightHit
 	double fraction = 1.0;
 };
 
+// Spatial grid for wall lookup optimization
+struct WallGrid
+{
+	std::set<std::pair<int, int>> cells;
+};
+
+inline WallGrid BuildWallGrid(const std::vector<WalkingCell>& walls)
+{
+	WallGrid grid;
+	for (const WalkingCell& cell : walls)
+	{
+		int gridX = static_cast<int>(std::floor(cell.x / WallGridCellSize));
+		int gridY = static_cast<int>(std::floor(cell.y / WallGridCellSize));
+		grid.cells.emplace(gridX, gridY);
+	}
+	return grid;
+}
+
 // A wall blocks even when the sight segment touches its edge or a corner.
-inline WallSightHit TraceWallSight(const std::vector<WalkingCell>& walls, double x, double y, double dx, double dy)
+inline WallSightHit TraceWallSight(const WallGrid& wallGrid, double x, double y, double dx, double dy)
 {
 	WallSightHit result;
 	const double endX = x + dx, endY = y + dy;
-	for (const WalkingCell& cell : walls)
+	const double searchRadius = WallGridSearchRadius;
+	const int minGridX = static_cast<int>(std::floor((x - searchRadius) / WallGridCellSize));
+	const int maxGridX = static_cast<int>(std::ceil((x + searchRadius) / WallGridCellSize));
+	const int minGridY = static_cast<int>(std::floor((y - searchRadius) / WallGridCellSize));
+	const int maxGridY = static_cast<int>(std::ceil((y + searchRadius) / WallGridCellSize));
+
+	for (int gridX = minGridX; gridX <= maxGridX; ++gridX)
 	{
-		const double left = static_cast<double>(cell.x) * WallCellSize;
-		const double top = static_cast<double>(cell.y) * WallCellSize;
-		const double right = left + WallCellSize, bottom = top + WallCellSize;
-		if ((std::max)(x, endX) < left || (std::min)(x, endX) > right ||
-			(std::max)(y, endY) < top || (std::min)(y, endY) > bottom) continue;
-		double entry = 0.0, exit = result.fraction;
-		const auto clip = [&](double origin, double direction, double low, double high)
+		for (int gridY = minGridY; gridY <= maxGridY; ++gridY)
 		{
-			if (direction == 0.0) return origin >= low && origin <= high;
-			double first = (low - origin) / direction, last = (high - origin) / direction;
-			if (first > last) std::swap(first, last);
-			entry = (std::max)(entry, first);
-			exit = (std::min)(exit, last);
-			return entry <= exit;
-		};
-		if (clip(x, dx, left, right) && clip(y, dy, top, bottom))
-		{
-			result.blocked = true;
-			result.fraction = entry;
+			const auto cell = wallGrid.cells.find({ gridX, gridY });
+			if (cell == wallGrid.cells.end()) continue;
+
+			const double left = static_cast<double>(cell->first) * WallGridCellSize;
+			const double top = static_cast<double>(cell->second) * WallGridCellSize;
+			const double right = left + WallGridCellSize, bottom = top + WallGridCellSize;
+			if ((std::max)(x, endX) < left || (std::min)(x, endX) > right ||
+				(std::max)(y, endY) < top || (std::min)(y, endY) > bottom) continue;
+			double entry = 0.0, exit = result.fraction;
+			const auto clip = [&](double origin, double direction, double low, double high)
+			{
+				if (direction == 0.0) return origin >= low && origin <= high;
+				double first = (low - origin) / direction, last = (high - origin) / direction;
+				if (first > last) std::swap(first, last);
+				entry = (std::max)(entry, first);
+				exit = (std::min)(exit, last);
+				return entry <= exit;
+			};
+			if (clip(x, dx, left, right) && clip(y, dy, top, bottom))
+			{
+				result.blocked = true;
+				result.fraction = entry;
+			}
 		}
 	}
 	return result;
@@ -86,7 +120,9 @@ inline bool IsPlayerInEnemyVision(const Player& player, const MapObject& npc, co
 		const auto [forwardX, forwardY] = EnemyFacingVector(npc.npcDirection);
 		if (dx * forwardX + dy * forwardY < distance * std::cos(EnemyVisionHalfAngle)) return false;
 	}
-	return !TraceWallSight(map.wallCells, npc.x, npc.y, dx, dy).blocked;
+	static WallGrid wallGridCache;
+	wallGridCache = BuildWallGrid(map.wallCells);
+	return !TraceWallSight(wallGridCache, npc.x, npc.y, dx, dy).blocked;
 }
 
 inline void SetEnemyMoving(MapObject& npc, bool moving)
@@ -149,7 +185,7 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	if (!IsActiveEnemy(npc))
 	{
 		npc.npcAggro = false;
-		npc.npcAggroElapsed = 0.0f;
+		npc.npcAggroOutOfRangeElapsed = 0.0f;
 		npc.npcDetectionRemaining = 0.0f;
 		npc.npcDetectionMarkerRemaining = 0.0f;
 		npc.npcReturning = false;
@@ -197,12 +233,15 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 			if (npc.npcDetectionRemaining > 0.0f) return true;
 		}
 		npc.npcAggro = true;
-		npc.npcAggroElapsed = 0.0f;
+		npc.npcAggroOutOfRangeElapsed = 0.0f;
 		npc.npcReturnPath.clear();
 	}
 	if (deltaTime <= 0.0f) return true;
-	npc.npcAggroElapsed = (std::min)(EnemyAggroDuration, npc.npcAggroElapsed + deltaTime);
-	if (npc.npcAggroElapsed >= EnemyAggroDuration && !IsPlayerInEnemyVision(game.player, npc, game.activeMap))
+	if (distance > EnemyAggroLossRadius)
+		npc.npcAggroOutOfRangeElapsed = (std::min)(EnemyAggroLossDelay, npc.npcAggroOutOfRangeElapsed + deltaTime);
+	else
+		npc.npcAggroOutOfRangeElapsed = 0.0f;
+	if (npc.npcAggroOutOfRangeElapsed >= EnemyAggroLossDelay)
 	{
 		npc.npcAggro = false;
 		npc.npcAttacking = false;
@@ -213,6 +252,8 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 	}
 
 	const NpcAnimations* animations = GetNpcAnimations(npc.spritePath);
+	static WallGrid wallGridCache;
+	wallGridCache = BuildWallGrid(game.activeMap.wallCells);
 	if (npc.npcAttacking)
 	{
 		SetEnemyMoving(npc, false);
@@ -225,7 +266,7 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 			const auto [forwardX, forwardY] = EnemyFacingVector(npc.npcDirection);
 			const float forward = dx * forwardX + dy * forwardY;
 			const float side = std::abs(dx * forwardY - dy * forwardX);
-			const bool blocked = TraceWallSight(game.activeMap.wallCells, npc.x, npc.y, dx, dy).blocked ||
+			const bool blocked = TraceWallSight(wallGridCache, npc.x, npc.y, dx, dy).blocked ||
 				IsEnemyMeleePathBlocked(game, npc, dx, dy, distance);
 			if (!blocked && distance <= EnemyAttackRange + EnemyAttackRangeTolerance && forward > 0.0f && side < Player::hitboxSize * 1.5f)
 			{

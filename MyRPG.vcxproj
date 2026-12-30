@@ -121,6 +121,8 @@
     <ClInclude Include="src\engine\MagicEffectRegistry.h" />
     <ClInclude Include="src\engine\MagicEffects.h" />
     <ClInclude Include="src\engine\MagicRenderer.h" />
+    <ClInclude Include="src\engine\MagicWheel.h" />
+    <ClInclude Include="src\engine\MagicWheelRenderer.h" />
     <ClInclude Include="src\engine\MainMenu.h" />
     <ClInclude Include="src\engine\MapLoader.h" />
     <ClInclude Include="src\engine\MenuFont.h" />

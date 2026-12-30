@@ -123,6 +123,18 @@
     <ClInclude Include="src\engine\LootDrops.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
+    <ClInclude Include="src\engine\Inventory.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
+    <ClInclude Include="src\engine\InventoryMenu.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
+    <ClInclude Include="src\engine\MagicWheel.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
+    <ClInclude Include="src\engine\MagicWheelRenderer.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -987,6 +999,7 @@
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Weather\snow.frag" />
     <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
+    <None Include="Assets\Items\test_potion.json" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="session-state\files\bounce_check.txt" />

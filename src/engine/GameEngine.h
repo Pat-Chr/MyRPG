@@ -127,6 +127,13 @@ inline void StartCameraShake(CameraShakeState& shake, float intensity, float dur
     shake.duration = duration;
 }
 
+inline void StartConfiguredMagicEffect(GameState& game, const MagicEffectType& effect)
+{
+    StartMagicEffect(game.magicEffects, effect, game.player.x, game.player.y);
+    const MagicEffectDefinition* definition = FindMagicEffectDefinition(effect);
+    if (definition && definition->screenShake) StartCameraShake(game.cameraShake, 8.0f, 0.32f);
+}
+
 // Advances the shake and applies a decaying oscillation until its duration expires.
 inline void UpdateCameraShake(CameraShakeState& shake, float deltaTime)
 {
@@ -275,12 +282,7 @@ inline void UpdateTriggers(GameState& game)
                 std::cout << "[Magic] Starting effect '" << magicEffect << "' at ("
                     << game.player.x << ", " << game.player.y << ").\n";
 #endif
-                StartMagicEffect(game.magicEffects, magicEffect, game.player.x, game.player.y);
-                const MagicEffectDefinition* definition = FindMagicEffectDefinition(magicEffect);
-                if (definition != nullptr && definition->screenShake)
-                {
-                    StartCameraShake(game.cameraShake, shakeIntensity, shakeDuration);
-                }
+                StartConfiguredMagicEffect(game, magicEffect);
             }
 
             std::string targetMapPath;

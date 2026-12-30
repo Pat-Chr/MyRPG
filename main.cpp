@@ -22,6 +22,8 @@
 #include "src/engine/GameLoopSupport.h"
 #include "src/engine/GameRenderer.h"
 #include "src/engine/InventoryMenu.h"
+#include "src/engine/MagicWheel.h"
+#include "src/engine/MagicWheelRenderer.h"
 #include "src/engine/MainMenu.h"
 #include "src/engine/PauseMenu.h"
 #include "src/engine/SaveGameStore.h"
@@ -113,6 +115,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     }
     PauseMenu pauseMenu;
     InventoryMenu inventoryMenu;
+    MagicWheel magicWheel;
+    MagicWheelRenderer magicWheelRenderer;
 
     GameState game{};
     DialogueBox dialogue;
@@ -164,6 +168,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         mainMenu.Reset();
         pauseMenu.Close();
         inventoryMenu.Close();
+        magicWheel.Close();
         saveListFromPause = false;
         inMainMenu = false;
         frameClock.restart();
@@ -443,9 +448,10 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     while (window.isOpen())
     {
         const auto elapsedPlayMicroseconds = playtimeClock.restart().asMicroseconds();
-        if (!inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
+        if (!inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
             playtimeSeconds += static_cast<double>(elapsedPlayMicroseconds) / 1000000.0;
         bool dialogueClosedThisFrame = false;
+        bool magicWheelClosedThisFrame = false;
         const auto finishDialogue = [&](bool completed)
         {
             if (dialogue.IsOpen()) return;
@@ -583,6 +589,36 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         finishDialogue(key->code != sf::Keyboard::Key::Escape);
                     }
                 }
+                else if (magicWheel.IsOpen())
+                {
+                    if (key->code == sf::Keyboard::Key::Escape || key->code == sf::Keyboard::Key::F)
+                    {
+                        magicWheel.Close();
+                        magicWheelClosedThisFrame = true;
+                    }
+                    else if (!controllerKey && key->code == sf::Keyboard::Key::A)
+                    {
+                        magicWheel.RotateLeft();
+                        soundEffects.PlayClick();
+                    }
+                    else if (!controllerKey && key->code == sf::Keyboard::Key::D)
+                    {
+                        magicWheel.RotateRight();
+                        soundEffects.PlayClick();
+                    }
+                    else if (!controllerKey && key->code == sf::Keyboard::Key::E)
+                    {
+                        const auto& id = magicWheel.Spells()[magicWheel.SelectedIndex()];
+                        StartConfiguredMagicEffect(game, id);
+                        magicWheel.Close();
+                        magicWheelClosedThisFrame = true;
+                        soundEffects.PlayClick();
+                    }
+                }
+                else if (magicWheelClosedThisFrame)
+                {
+                    continue;
+                }
                 else if (key->code == sf::Keyboard::Key::Escape)
                 {
                     openPauseMenu();
@@ -616,11 +652,24 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                     playtimeClock.restart();
                 }
 #endif
-                else if (key->code == sf::Keyboard::Key::M && !IsMapTransitionActive(game) &&
+                else if (key->code == sf::Keyboard::Key::F && !IsMapTransitionActive(game) &&
                          game.player.hitRemaining <= 0.0f && !game.player.kneeling)
                 {
-                    StartMagicEffect(game.magicEffects, "sparkle", game.player.x, game.player.y);
-                    soundEffects.PlayClick();
+                    std::string error;
+                    if (magicWheelRenderer.Initialize(error) && magicWheel.Open(GetMagicEffectDefinitions(), error))
+                    {
+                        SetMovementState(game.input, false, false, false, false);
+                        game.player.moving = false;
+                        soundEffects.PlayClick();
+                    }
+                    else
+                    {
+                        std::fprintf(stderr, "Magic wheel: %s\n", error.c_str());
+                        const std::wstring message = sf::String::fromUtf8(error.begin(), error.end()).toWideString();
+                        MessageBoxW(window.getNativeHandle(), message.c_str(), L"MyRPG - Zauberrad", MB_OK | MB_ICONERROR);
+                        frameClock.restart();
+                        playtimeClock.restart();
+                    }
                 }
                 else if (key->code == sf::Keyboard::Key::Space && !dialogueClosedThisFrame)
                 {
@@ -729,8 +778,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // Movement is possible only in active gameplay with menus and dialogues closed.
         // When focus is lost, all directions become false and the character stops immediately.
-        const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
-            !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
+        const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
+            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive;
         const GameSettings currentSettings = settingsMenu.GetSettings();
         const auto joystick = hasFocus && currentSettings.controllerEnabled ? ControllerInput::ActiveJoystick(currentSettings) : std::nullopt;
         const auto controllerDirection = [&](ControllerAction action)
@@ -756,8 +805,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             nightFadeTime += (std::min)(deltaTime, 0.05f);
             if (nightFadeTime >= nightFadeDuration) nightFadeActive = false;
         }
-        const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
-            !dialogue.IsOpen() && !dialogueClosedThisFrame && !nightFadeActive;
+        const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
+            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive;
         if (gameplaySimulationActive)
         {
             UpdateGame(game, deltaTime);
@@ -817,6 +866,12 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         else
         {
             RenderGame(window, viewport, game, fps, settingsMenu.GetSettings().showFps);
+            if (magicWheel.IsOpen())
+            {
+                const sf::Vector2f center{ baseResolution.x * 0.5f + game.cameraShake.offsetX * GameCameraZoom,
+                    baseResolution.y * 0.5f + game.cameraShake.offsetY * GameCameraZoom };
+                magicWheelRenderer.Draw(window, magicWheel, center);
+            }
             if (saveListOpen)
             {
                 sf::RectangleShape overlay({ static_cast<float>(baseResolution.x), static_cast<float>(baseResolution.y) });

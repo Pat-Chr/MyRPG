@@ -8,3 +8,7 @@
 - Entscheidungen zu Asset-Standards und -Struktur sollen im zentralen Design-Dokument gepflegt werden.
 - Beim Kompilieren soll der Assets-Ordner inklusive Inhalte automatisch im Build-Ausgabeverzeichnis erstellt/kopiert werden.
 - Nach dem Entfernen temporärer Testdateien prüfen, dass keine Verweise darauf in Projekt- oder Filterdateien verbleiben, und den Build nach der Bereinigung überprüfen.
+- Antworte extrem kurz. Keine Einleitungen oder Erklärungen.
+- Gib bei Code-Änderungen NUR die geänderten Methoden aus, niemals ganze Dateien.
+- Wenn eine Aufgabe groß ist, erledige immer nur einen kleinen Teil und warte auf mein "Weiter".
+- fasse die bisher erledigten aufgaben zusammen, so dass so wenig kontext wie möglich verbraucht wird.

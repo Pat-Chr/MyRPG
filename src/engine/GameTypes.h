@@ -170,7 +170,7 @@ struct MapObject
 	float npcWalkWait = 2.0f;
 	float npcTargetX = 0.0f, npcTargetY = 0.0f;
 	bool npcAggro = false;
-	float npcAggroElapsed = 0.0f;
+	float npcAggroOutOfRangeElapsed = 0.0f;
 	float npcDetectionRemaining = 0.0f;
 	float npcDetectionMarkerRemaining = 0.0f;
 	bool npcReturning = false;

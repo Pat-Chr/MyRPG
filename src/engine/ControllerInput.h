@@ -111,7 +111,7 @@ public:
 				case ControllerAction::Right: return Key::Right;
 				case ControllerAction::Attack: return Key::Space;
 				case ControllerAction::Interact: return menu ? Key::Enter : Key::E;
-				case ControllerAction::Magic: return Key::M;
+				case ControllerAction::Magic: return Key::F;
 				case ControllerAction::Pause: return Key::Escape;
 				case ControllerAction::DeleteSave: return Key::Delete;
 				case ControllerAction::NewSave: return Key::N;
