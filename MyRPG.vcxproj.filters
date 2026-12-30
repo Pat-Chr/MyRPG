@@ -135,6 +135,9 @@
     <ClInclude Include="src\engine\MagicWheelRenderer.h">
       <Filter>Headerdateien</Filter>
     </ClInclude>
+    <ClInclude Include="src\engine\MagicTargeting.h">
+      <Filter>Headerdateien</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="main.cpp">
@@ -170,7 +173,28 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
+    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effect.vert">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_fire.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_frost.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_heal.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -197,7 +221,28 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
+    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effect.vert">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_fire.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_frost.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_heal.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -224,9 +269,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -251,9 +293,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -276,63 +315,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effect.vert">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_fire.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_frost.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_heal.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effect.vert">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_fire.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_frost.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_heal.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -368,12 +350,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -405,12 +381,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -452,10 +422,37 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
+    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
+    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Weather\fog.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Weather\rain.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Weather\weather.vert">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effect.vert">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_fire.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_frost.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_heal.frag">
+      <Filter>Ressourcendateien</Filter>
+    </None>
+    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -491,12 +488,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -530,12 +521,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -567,51 +552,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_vortex.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Weather\fog.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Weather\rain.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Weather\weather.vert">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effect.vert">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_effects.cfg">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_fire.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_frost.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_heal.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -653,12 +593,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -696,12 +630,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -746,12 +674,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -794,12 +716,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -840,12 +756,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -899,12 +809,6 @@
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
@@ -954,12 +858,6 @@
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_lightning.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag">
-      <Filter>Ressourcendateien</Filter>
-    </None>
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag">
       <Filter>Ressourcendateien</Filter>
     </None>
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag">
@@ -984,12 +882,10 @@
     <None Include="Assets\Shaders\Effects\magic_frost.frag" />
     <None Include="Assets\Shaders\Effects\magic_vortex.frag" />
     <None Include="Assets\Shaders\Effects\magic_heal.frag" />
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag" />
     <None Include="Assets\Shaders\Effects\magic_effects.cfg" />
     <None Include="Assets\Shaders\Weather\weather.vert" />
     <None Include="Assets\Shaders\Weather\rain.frag" />
     <None Include="Assets\Shaders\Weather\fog.frag" />
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag" />
     <None Include="Assets\Animations\Characters\NPC_Trader1.anim" />
     <None Include="Assets\Animations\Characters\player.anim" />
     <None Include="Directory.Build.props" />
@@ -1000,6 +896,8 @@
     <None Include="Assets\Shaders\Weather\snow.frag" />
     <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
     <None Include="Assets\Items\test_potion.json" />
+    <None Include="Assets\Shaders\Effects\ice_block.frag" />
+    <None Include="Assets\Shaders\Effects\sparkle_aura.frag" />
   </ItemGroup>
   <ItemGroup>
     <Text Include="session-state\files\bounce_check.txt" />

@@ -22,6 +22,7 @@
 #include "src/engine/GameLoopSupport.h"
 #include "src/engine/GameRenderer.h"
 #include "src/engine/InventoryMenu.h"
+#include "src/engine/MagicTargeting.h"
 #include "src/engine/MagicWheel.h"
 #include "src/engine/MagicWheelRenderer.h"
 #include "src/engine/MainMenu.h"
@@ -117,6 +118,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     InventoryMenu inventoryMenu;
     MagicWheel magicWheel;
     MagicWheelRenderer magicWheelRenderer;
+    MagicTargeting magicTargeting;
 
     GameState game{};
     DialogueBox dialogue;
@@ -139,6 +141,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     PreloadWeatherShaders();
     PreloadDamageNumberRenderer();
     GetNpcHitFlashShader();
+    GetSparkleAuraShader();
 
     sf::Clock frameClock;
     sf::Clock playtimeClock;
@@ -169,6 +172,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         pauseMenu.Close();
         inventoryMenu.Close();
         magicWheel.Close();
+        magicTargeting.Cancel();
         saveListFromPause = false;
         inMainMenu = false;
         frameClock.restart();
@@ -448,7 +452,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
     while (window.isOpen())
     {
         const auto elapsedPlayMicroseconds = playtimeClock.restart().asMicroseconds();
-        if (!inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive)
+        if (!inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen && !dialogue.IsOpen() && !nightFadeActive && game.healingPauseRemaining <= 0.0f)
             playtimeSeconds += static_cast<double>(elapsedPlayMicroseconds) / 1000000.0;
         bool dialogueClosedThisFrame = false;
         bool magicWheelClosedThisFrame = false;
@@ -507,7 +511,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
             {
                 window.setView(GameLoopSupport::CreateLetterboxView(resized->size, baseResolution));
             }
-            else if (nightFadeActive)
+            else if (nightFadeActive || game.healingPauseRemaining > 0.0f)
             {
                 continue;
             }
@@ -589,6 +593,50 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         finishDialogue(key->code != sf::Keyboard::Key::Escape);
                     }
                 }
+                else if (magicTargeting.IsActive())
+                {
+                    if (key->code == sf::Keyboard::Key::Escape || key->code == sf::Keyboard::Key::F)
+                    {
+                        magicTargeting.Cancel();
+                    }
+                    else if (!controllerKey && (key->code == sf::Keyboard::Key::A || key->code == sf::Keyboard::Key::D))
+                    {
+                        magicTargeting.Move(key->code == sf::Keyboard::Key::A ? -1 : 1);
+                        soundEffects.PlayClick();
+                    }
+                    else if (!controllerKey && key->code == sf::Keyboard::Key::E)
+                    {
+                        const auto position = magicTargeting.Position(game);
+                        MapObject* target = magicTargeting.Enemy(game);
+                        const bool fire = magicTargeting.SpellId() == "fire";
+                        const bool lightning = magicTargeting.SpellId() == "lightning";
+                        const bool frost = magicTargeting.SpellId() == "frost";
+                        const bool vortex = magicTargeting.SpellId() == "vortex";
+                        if (position && (!fire || (target && ApplyFireSpell(game, *target))) &&
+                            (!lightning || (target && ApplyLightningSpell(game, *target))) &&
+                            (!frost || (target && ApplyFrostSpell(game, *target))) &&
+                            (!vortex || (target && ApplyVortexSpell(game, *target))))
+                        {
+                            if (magicTargeting.SpellId() == "heal") ApplyHealSpell(game);
+                            else
+                            {
+                                if (magicTargeting.SpellId() == "sparkle") ApplySparkleSpell(game);
+                                StartConfiguredMagicEffect(game, magicTargeting.SpellId(), position->x, position->y);
+                            }
+                            magicTargeting.Cancel();
+                            magicWheel.Close();
+                            magicWheelClosedThisFrame = true;
+                            soundEffects.PlayClick();
+                        }
+                        else
+                        {
+                            magicTargeting.Cancel();
+                            MessageBoxW(window.getNativeHandle(), L"Das gewählte Ziel ist nicht mehr verfügbar.", L"MyRPG - Zauberrad", MB_OK | MB_ICONERROR);
+                            frameClock.restart();
+                            playtimeClock.restart();
+                        }
+                    }
+                }
                 else if (magicWheel.IsOpen())
                 {
                     if (key->code == sf::Keyboard::Key::Escape || key->code == sf::Keyboard::Key::F)
@@ -606,13 +654,21 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                         magicWheel.RotateRight();
                         soundEffects.PlayClick();
                     }
-                    else if (!controllerKey && key->code == sf::Keyboard::Key::E)
+                    else if (!controllerKey && key->code == sf::Keyboard::Key::E && !magicWheel.IsRotating())
                     {
                         const auto& id = magicWheel.Spells()[magicWheel.SelectedIndex()];
-                        StartConfiguredMagicEffect(game, id);
-                        magicWheel.Close();
-                        magicWheelClosedThisFrame = true;
-                        soundEffects.PlayClick();
+                        const MagicEffectDefinition* spell = FindMagicEffectDefinition(id);
+                        const Viewport viewport{ static_cast<int>(baseResolution.x), static_cast<int>(baseResolution.y) };
+                        if (!spell || !magicTargeting.Begin(game, viewport, *spell))
+                        {
+                            std::fprintf(stderr, "Magic targeting failed for '%s': %s\n", id.c_str(),
+                                spell ? "no visible enemy" : "effect unavailable");
+                            MessageBoxW(window.getNativeHandle(), spell ? L"Kein Gegner auf dem Bildschirm." : L"Der Magieeffekt ist nicht verfügbar.",
+                                L"MyRPG - Zauberrad", MB_OK | MB_ICONINFORMATION);
+                            frameClock.restart();
+                            playtimeClock.restart();
+                        }
+                        else soundEffects.PlayClick();
                     }
                 }
                 else if (magicWheelClosedThisFrame)
@@ -656,7 +712,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
                          game.player.hitRemaining <= 0.0f && !game.player.kneeling)
                 {
                     std::string error;
-                    if (magicWheelRenderer.Initialize(error) && magicWheel.Open(GetMagicEffectDefinitions(), error))
+                    if (magicWheelRenderer.Initialize(GetMagicEffectDefinitions(), error) && magicWheel.Open(GetMagicEffectDefinitions(), error))
                     {
                         SetMovementState(game.input, false, false, false, false);
                         game.player.moving = false;
@@ -779,7 +835,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         // Movement is possible only in active gameplay with menus and dialogues closed.
         // When focus is lost, all directions become false and the character stops immediately.
         const bool hasFocus = window.hasFocus() && !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
-            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive;
+            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive && game.healingPauseRemaining <= 0.0f;
         const GameSettings currentSettings = settingsMenu.GetSettings();
         const auto joystick = hasFocus && currentSettings.controllerEnabled ? ControllerInput::ActiveJoystick(currentSettings) : std::nullopt;
         const auto controllerDirection = [&](ControllerAction action)
@@ -798,15 +854,26 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
 
         // Delta time makes the simulation independent of frame rate. Since the same clock
         // is restarted after dialogues and error messages, no time jumps occur afterward.
-        const float deltaTime = GameLoopSupport::ClampFrameDelta(frameClock.restart().asSeconds());
+        const float elapsedFrameTime = frameClock.restart().asSeconds();
+        const float deltaTime = GameLoopSupport::ClampFrameDelta(elapsedFrameTime);
         const float fps = deltaTime > 0.0f ? (1.0f / deltaTime) : 0.0f;
+        if (window.hasFocus())
+        {
+            magicWheel.Update(deltaTime);
+            magicTargeting.Update(deltaTime);
+        }
         if (nightFadeActive && window.hasFocus())
         {
             nightFadeTime += (std::min)(deltaTime, 0.05f);
             if (nightFadeTime >= nightFadeDuration) nightFadeActive = false;
         }
+        const bool healingPausedThisFrame = game.healingPauseRemaining > 0.0f;
+        if (healingPausedThisFrame && !magicWheelClosedThisFrame)
+        {
+            UpdateHealSpell(game, elapsedFrameTime);
+        }
         const bool gameplaySimulationActive = !inMainMenu && !pauseMenu.IsOpen() && !inventoryMenu.IsOpen() && !magicWheel.IsOpen() && !settingsMenu.IsOpen() && !saveListOpen &&
-            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive;
+            !dialogue.IsOpen() && !dialogueClosedThisFrame && !magicWheelClosedThisFrame && !nightFadeActive && !healingPausedThisFrame;
         if (gameplaySimulationActive)
         {
             UpdateGame(game, deltaTime);
@@ -866,7 +933,11 @@ int APIENTRY wWinMain(_In_ HINSTANCE hInstance,
         else
         {
             RenderGame(window, viewport, game, fps, settingsMenu.GetSettings().showFps);
-            if (magicWheel.IsOpen())
+            if (magicTargeting.IsActive())
+            {
+                magicTargeting.Draw(window, game, viewport);
+            }
+            else if (magicWheel.IsOpen())
             {
                 const sf::Vector2f center{ baseResolution.x * 0.5f + game.cameraShake.offsetX * GameCameraZoom,
                     baseResolution.y * 0.5f + game.cameraShake.offsetY * GameCameraZoom };

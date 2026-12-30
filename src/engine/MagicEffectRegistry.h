@@ -21,6 +21,12 @@ enum class MagicEffectMode
 	Screen
 };
 
+enum class MagicTargetCategory
+{
+	Helper,
+	Attack
+};
+
 struct MagicEffectDefinition
 {
 	std::string id;
@@ -28,6 +34,7 @@ struct MagicEffectDefinition
 	float quadSize = 224.0f;
 	bool screenShake = false;
 	MagicEffectMode mode = MagicEffectMode::World;
+	MagicTargetCategory category = MagicTargetCategory::Helper;
 };
 
 // Discovers magic_<id>.frag files once; magic_effects.cfg overrides existing definitions only.
@@ -102,8 +109,10 @@ inline const std::vector<MagicEffectDefinition>& GetMagicEffectDefinitions()
 
 			bool screenShake = false;
 			MagicEffectMode mode = MagicEffectMode::World;
+			MagicTargetCategory category = MagicTargetCategory::Helper;
 			bool hasScreenShake = false;
 			bool hasMode = false;
+			bool hasCategory = false;
 			bool valid = true;
 			std::string option;
 			while (row >> option)
@@ -117,6 +126,11 @@ inline const std::vector<MagicEffectDefinition>& GetMagicEffectDefinitions()
 				{
 					mode = option == "mode=screen" ? MagicEffectMode::Screen : MagicEffectMode::World;
 					hasMode = true;
+				}
+				else if (!hasCategory && (option == "category=helper" || option == "category=attack"))
+				{
+					category = option == "category=attack" ? MagicTargetCategory::Attack : MagicTargetCategory::Helper;
+					hasCategory = true;
 				}
 				else
 				{
@@ -142,6 +156,7 @@ inline const std::vector<MagicEffectDefinition>& GetMagicEffectDefinitions()
 			definition->quadSize = quadSize;
 			definition->screenShake = screenShake;
 			definition->mode = mode;
+			definition->category = category;
 		}
 
 		return found;

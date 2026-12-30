@@ -654,6 +654,8 @@ inline void RenderTriggerGlow(sf::RenderTarget& target, const Viewport& viewport
     static const bool shaderReady = sf::Shader::isAvailable()
         && shader.loadFromMemory(std::string_view(fragmentSource), sf::Shader::Type::Fragment);
     static sf::Clock clock;
+    if (game.healingPauseRemaining > 0.0f) clock.stop();
+    else clock.start();
 
     constexpr float pad = 28.0f;
     sf::RenderStates states;
@@ -893,6 +895,10 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
     const auto renderPlayer = [&]()
     {
     const float playerSize = static_cast<float>(game.player.size);
+    const sf::Vector2f playerPosition{ viewport.width * 0.5f + game.cameraShake.offsetX,
+                                       viewport.height * 0.5f + game.cameraShake.offsetY };
+    const bool sparkleActive = game.player.sparkleRemaining > 0.0f;
+    const float sparkleTime = Player::sparkleDuration - game.player.sparkleRemaining;
     struct PlayerAnimation
     {
         SpriteAnimation animation;
@@ -935,6 +941,8 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
             previousIndex = selectedIndex;
             previousDirection = game.player.direction;
         }
+        if (game.healingPauseRemaining > 0.0f) playerAnimationClock.stop();
+        else playerAnimationClock.start();
 
         const SpriteAnimation& playerAnimation = selected.animation;
         const std::size_t frameIndex = game.player.attacking
@@ -949,10 +957,18 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         const float frameScale = (playerSize / frameHeight) * playerAnimation.scale;
         playerSprite.setOrigin({ static_cast<float>(frame.size.x) * 0.5f, frameHeight * 0.5f });
         playerSprite.setScale({ frameScale, frameScale });
-        playerSprite.setPosition({ viewport.width * 0.5f + game.cameraShake.offsetX,
-                                   viewport.height * 0.5f + game.cameraShake.offsetY });
+        playerSprite.setPosition(playerPosition);
         DrawSpriteShadow(target, selected.shadow, frameIndex, frame, playerSprite.getPosition(), frameScale, frameScale);
-        DrawSpriteWithHitFlash(target, playerSprite, game.player.hitFlashRemaining, Player::hitFlashDuration);
+        sf::Shader* sparkleShader = sparkleActive ? GetSparkleAuraShader() : nullptr;
+        if (sparkleShader)
+        {
+            RenderSparkleAura(target, playerPosition, playerSize * playerAnimation.scale * 2.5f, sparkleTime);
+            sparkleShader->setUniform("spriteMode", 1);
+            sparkleShader->setUniform("time", sparkleTime);
+            sparkleShader->setUniform("flash", game.player.hitFlashRemaining / Player::hitFlashDuration);
+            target.draw(playerSprite, sparkleShader);
+        }
+        else DrawSpriteWithHitFlash(target, playerSprite, game.player.hitFlashRemaining, Player::hitFlashDuration);
     }
     else
     {
@@ -960,20 +976,35 @@ inline void RenderGame(sf::RenderTarget& target, const Viewport& viewport, const
         sf::RectangleShape player({ playerSize, playerSize });
         player.setFillColor(game.player.hitFlashRemaining > 0.0f ? sf::Color::White : sf::Color(176, 220, 255));
         player.setOrigin({ playerSize * 0.5f, playerSize * 0.5f });
-        player.setPosition({ viewport.width * 0.5f + game.cameraShake.offsetX,
-                             viewport.height * 0.5f + game.cameraShake.offsetY });
+        player.setPosition(playerPosition);
 
+        if (sparkleActive) RenderSparkleAura(target, playerPosition, playerSize * 2.5f, sparkleTime);
         target.draw(player);
     }
     };
 
     for (const MapObject* character : CharacterRenderOrder(game))
     {
-        if (character) RenderMapObject(target, viewport, game, *character);
+        if (character)
+        {
+            RenderMapObject(target, viewport, game, *character);
+            if (character->frostRemaining > 0.0f && IsNpcAlive(*character))
+            {
+                float scale = 1.0f;
+                if (sf::Texture* texture = GetCachedTexture(character->spritePath))
+                    if (const SpriteAnimation* animation = GetNpcAnimation(*character, *texture)) scale = animation->scale;
+                RenderIceBlock(target, WorldToScreen(character->x, character->y, game, viewport),
+                               112.0f * scale, 1.0f - character->frostRemaining / MapObject::frostDuration);
+            }
+        }
         else renderPlayer();
     }
 
     RenderMagicEffects(target, game.magicEffects,
+                       game.player.x - game.cameraShake.offsetX,
+                       game.player.y - game.cameraShake.offsetY,
+                       static_cast<float>(viewport.width), static_cast<float>(viewport.height));
+    RenderMagicEffects(target, game.healingEffect,
                        game.player.x - game.cameraShake.offsetX,
                        game.player.y - game.cameraShake.offsetY,
                        static_cast<float>(viewport.width), static_cast<float>(viewport.height));

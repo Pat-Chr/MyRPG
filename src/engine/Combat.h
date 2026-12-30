@@ -84,6 +84,10 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool ful
 		if (!npc.infiniteHealth) npc.health = (std::max)(0, npc.health - damage);
 		if (!IsNpcAlive(npc))
 		{
+			npc.fireTicksRemaining = 0;
+			npc.fireTimeUntilTick = 0.0;
+			npc.frostRemaining = 0.0f;
+			npc.vortexRecoveryRemaining = 0.0f;
 			static std::mt19937 random(std::random_device{}());
 			if (const auto loot = RollEnemyLootDrop(random))
 			{
@@ -99,6 +103,140 @@ inline bool ApplyNpcDamage(GameState& game, MapObject& npc, int damage, bool ful
 	npc.lastDamage = damage;
 	game.damageNumbers.emplace_back(damage, npc.x, npc.y - 48.0f, fullPower);
 	return true;
+}
+
+inline void ApplySparkleSpell(GameState& game)
+{
+	game.player.sparkleRemaining = Player::sparkleDuration;
+}
+
+inline void ApplyHealSpell(GameState& game)
+{
+	game.player.health = (std::min)(Player::maxHealth, game.player.health + 10);
+	game.healingPauseRemaining = 1.0f;
+	ClearMagicEffects(game.healingEffect);
+	StartMagicEffect(game.healingEffect, "heal", game.player.x, game.player.y);
+	game.healingEffect.active.back().duration = 1.0f;
+}
+
+inline void UpdateHealSpell(GameState& game, float deltaTime)
+{
+	const float elapsed = (std::min)(game.healingPauseRemaining, (std::max)(0.0f, deltaTime));
+	game.healingPauseRemaining -= elapsed;
+	UpdateMagicEffects(game.healingEffect, elapsed);
+	if (game.healingPauseRemaining <= 0.0f) ClearMagicEffects(game.healingEffect);
+}
+
+inline bool ApplyFireSpell(GameState& game, MapObject& npc)
+{
+	if (!ApplyNpcDamage(game, npc, 5)) return false;
+	if (IsNpcAlive(npc))
+	{
+		npc.fireTicksRemaining = 5;
+		npc.fireTimeUntilTick = 1.0;
+	}
+	return true;
+}
+
+inline bool ApplyFrostSpell(GameState& game, MapObject& npc)
+{
+	if (!ApplyNpcDamage(game, npc, 5)) return false;
+	if (IsNpcAlive(npc))
+	{
+		npc.frostRemaining = MapObject::frostDuration;
+		npc.npcMoving = false;
+	}
+	return true;
+}
+
+inline bool ApplyVortexSpell(GameState& game, MapObject& npc)
+{
+	const float dx = npc.x - game.player.x, dy = npc.y - game.player.y;
+	const float distance = std::hypot(dx, dy);
+	if (!ApplyNpcDamage(game, npc, 5)) return false;
+
+	const auto applyKnockback = [dx, dy, distance](MapObject& target)
+	{
+		if (!IsNpcAlive(target)) return;
+		target.vortexRecoveryRemaining = MapObject::vortexRecoveryDuration;
+		target.npcMoving = false;
+		if (distance > 0.0f)
+		{
+			target.knockbackX = dx / distance;
+			target.knockbackY = dy / distance;
+			target.knockbackRemaining = MapObject::knockbackDuration;
+		}
+		else
+		{
+			target.knockbackRemaining = 0.0f;
+		}
+	};
+	applyKnockback(npc);
+
+	constexpr float radius = 3.0f * 64.0f;
+	for (MapObject& other : game.activeMap.objects)
+	{
+		if (&other == &npc || other.type != MapObjectType::Npc || !other.enemy || !IsNpcAlive(other) ||
+			std::hypot(other.x - npc.x, other.y - npc.y) > radius) continue;
+		if (ApplyNpcDamage(game, other, 2)) applyKnockback(other);
+		else std::fprintf(stderr, "Could not apply vortex damage to NPC '%s'\n", other.id.c_str());
+	}
+	return true;
+}
+
+inline bool ApplyLightningSpell(GameState& game, MapObject& npc)
+{
+	if (npc.type != MapObjectType::Npc || !npc.enemy || !IsNpcAlive(npc)) return false;
+	constexpr float jumpRange = 5.0f * 64.0f;
+	MapObject* next = nullptr;
+	float nearestDistance = jumpRange;
+	for (MapObject& other : game.activeMap.objects)
+	{
+		if (&other == &npc || other.type != MapObjectType::Npc || !other.enemy || !IsNpcAlive(other)) continue;
+		const float distance = std::hypot(other.x - npc.x, other.y - npc.y);
+		if (distance <= jumpRange && (!next || distance < nearestDistance))
+		{
+			next = &other;
+			nearestDistance = distance;
+		}
+	}
+	if (!ApplyNpcDamage(game, npc, 5)) return false;
+	if (next)
+	{
+		if (!ApplyNpcDamage(game, *next, 5))
+		{
+			std::fprintf(stderr, "Could not apply lightning damage to NPC '%s'\n", next->id.c_str());
+			return true;
+		}
+		game.magicEffects.lightningLinks.push_back({ npc.x, npc.y, next->x, next->y });
+	}
+	return true;
+}
+
+inline void UpdateNpcFire(GameState& game, MapObject& npc, float deltaTime)
+{
+	if (npc.fireTicksRemaining <= 0 || deltaTime <= 0.0f) return;
+	if (!IsNpcAlive(npc))
+	{
+		npc.fireTicksRemaining = 0;
+		npc.fireTimeUntilTick = 0.0;
+		return;
+	}
+	double remaining = deltaTime;
+	while (npc.fireTicksRemaining > 0 && remaining >= npc.fireTimeUntilTick)
+	{
+		remaining -= npc.fireTimeUntilTick;
+		--npc.fireTicksRemaining;
+		npc.fireTimeUntilTick = 1.0;
+		if (!ApplyNpcDamage(game, npc, 1))
+		{
+			std::fprintf(stderr, "Could not apply fire damage to NPC '%s'\n", npc.id.c_str());
+			npc.fireTicksRemaining = 0;
+			break;
+		}
+	}
+	if (npc.fireTicksRemaining > 0) npc.fireTimeUntilTick -= remaining;
+	else npc.fireTimeUntilTick = 0.0;
 }
 
 inline void ApplyPlayerDamage(GameState& game, int damage, bool blocked = false)

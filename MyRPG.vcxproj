@@ -121,6 +121,7 @@
     <ClInclude Include="src\engine\MagicEffectRegistry.h" />
     <ClInclude Include="src\engine\MagicEffects.h" />
     <ClInclude Include="src\engine\MagicRenderer.h" />
+    <ClInclude Include="src\engine\MagicTargeting.h" />
     <ClInclude Include="src\engine\MagicWheel.h" />
     <ClInclude Include="src\engine\MagicWheelRenderer.h" />
     <ClInclude Include="src\engine\MainMenu.h" />
@@ -157,16 +158,16 @@
     <None Include="Assets\Shaders\Combat\damage_numbers.frag" />
     <None Include="Assets\Shaders\Combat\damage_numbers.vert" />
     <None Include="Assets\Shaders\Combat\npc_hit_flash.frag" />
+    <None Include="Assets\Shaders\Effects\ice_block.frag" />
     <None Include="Assets\Shaders\Effects\magic_effect.vert" />
     <None Include="Assets\Shaders\Effects\magic_effects.cfg" />
     <None Include="Assets\Shaders\Effects\magic_fire.frag" />
     <None Include="Assets\Shaders\Effects\magic_frost.frag" />
     <None Include="Assets\Shaders\Effects\magic_heal.frag" />
     <None Include="Assets\Shaders\Effects\magic_lightning.frag" />
-    <None Include="Assets\Shaders\Effects\magic_screen_test.frag" />
-    <None Include="Assets\Shaders\Effects\magic_shockwave.frag" />
     <None Include="Assets\Shaders\Effects\magic_sparkle.frag" />
     <None Include="Assets\Shaders\Effects\magic_vortex.frag" />
+    <None Include="Assets\Shaders\Effects\sparkle_aura.frag" />
     <None Include="Assets\Shaders\Weather\fog.frag" />
     <None Include="Assets\Shaders\Weather\rain.frag" />
     <None Include="Assets\Shaders\Weather\snow.frag" />

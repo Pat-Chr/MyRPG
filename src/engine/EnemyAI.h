@@ -180,7 +180,7 @@ inline void UpdateEnemyReturn(GameState& game, MapObject& npc, float deltaTime)
 }
 
 // Returns true while pursuing, attacking, or returning to the patrol area.
-inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
+inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime, float elapsedBeforeUpdate = 0.0f)
 {
 	if (!IsActiveEnemy(npc))
 	{
@@ -271,7 +271,8 @@ inline bool UpdateEnemyAI(GameState& game, MapObject& npc, float deltaTime)
 			if (!blocked && distance <= EnemyAttackRange + EnemyAttackRangeTolerance && forward > 0.0f && side < Player::hitboxSize * 1.5f)
 			{
 				static std::mt19937 random(std::random_device{}());
-				const bool playerBlocked = std::bernoulli_distribution(Player::blockChance)(random);
+				const float hitTime = elapsedBeforeUpdate + duration * 0.5f - previousElapsed;
+				const bool playerBlocked = std::bernoulli_distribution(game.player.BlockChanceAt(hitTime))(random);
 				ApplyPlayerHit(game, EnemyAttackDamage, npc.npcDirection, playerBlocked);
 				++game.enemyHits;
 			}

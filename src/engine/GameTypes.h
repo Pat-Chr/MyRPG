@@ -52,10 +52,14 @@ struct Player
 	int health = maxHealth;
 	std::uint64_t coins = 0;
 	static constexpr double blockChance = 0.10;
+	static constexpr double sparkleBlockChance = 0.90;
+	static constexpr float sparkleDuration = 10.0f;
 	static constexpr int blockValue = 5;
 	static constexpr float blockNoticeDuration = 1.5f;
 	int blockedAmount = 0;
 	float blockNoticeRemaining = 0.0f;
+	float sparkleRemaining = 0.0f;
+	double BlockChanceAt(float elapsed) const { return sparkleRemaining > elapsed ? sparkleBlockChance : blockChance; }
 	static constexpr float maxStamina = 100.0f;
 	static constexpr float sprintSpeedMultiplier = 1.65f;
 	static constexpr float staminaDrainPerSecond = 27.0f;
@@ -185,13 +189,19 @@ struct MapObject
 	bool enemy = false;
 	bool savepoint = false;
 	float hitRemaining = 0.0f;
+	int fireTicksRemaining = 0;
+	double fireTimeUntilTick = 0.0;
+	static constexpr float frostDuration = 3.0f;
+	float frostRemaining = 0.0f;
 	static constexpr float attackStunDuration = 0.5f;
 	static constexpr float hitFlashDuration = 0.15f;
 	static constexpr float knockbackDistance = 64.0f;
 	static constexpr float knockbackDuration = 0.2f;
+	static constexpr float vortexRecoveryDuration = 0.5f;
 	float attackStunRemaining = 0.0f;
 	float hitFlashRemaining = 0.0f;
 	float knockbackRemaining = 0.0f;
+	float vortexRecoveryRemaining = 0.0f;
 	float knockbackX = 0.0f, knockbackY = 0.0f;
 	int lastDamage = 0;
 };
@@ -317,6 +327,8 @@ struct GameState
 	CameraShakeState cameraShake;
 
 	MagicEffects magicEffects;
+	MagicEffects healingEffect;
+	float healingPauseRemaining = 0.0f;
 	WeatherState weather;
 	std::vector<DamageNumber> damageNumbers;
 	std::vector<LootDrop> lootDrops;

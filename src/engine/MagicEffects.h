@@ -16,9 +16,17 @@ struct MagicEffect
 	float duration = 1.5f;
 };
 
+struct MagicLightningLink
+{
+	float startX, startY, endX, endY;
+	float elapsed = 0.0f;
+	static constexpr float duration = 0.4f;
+};
+
 struct MagicEffects
 {
 	std::vector<MagicEffect> active;
+	std::vector<MagicLightningLink> lightningLinks;
 };
 
 // Adds a timed effect instance at the supplied world position.
@@ -39,10 +47,16 @@ inline void UpdateMagicEffects(MagicEffects& effects, float deltaTime)
 	{
 		return effect.elapsed >= effect.duration;
 	});
+	for (MagicLightningLink& link : effects.lightningLinks) link.elapsed += deltaTime;
+	std::erase_if(effects.lightningLinks, [](const MagicLightningLink& link)
+	{
+		return link.elapsed >= MagicLightningLink::duration;
+	});
 }
 
 // Removes all active effect instances, such as when a map is replaced.
 inline void ClearMagicEffects(MagicEffects& effects)
 {
 	effects.active.clear();
+	effects.lightningLinks.clear();
 }

@@ -127,9 +127,9 @@ inline void StartCameraShake(CameraShakeState& shake, float intensity, float dur
     shake.duration = duration;
 }
 
-inline void StartConfiguredMagicEffect(GameState& game, const MagicEffectType& effect)
+inline void StartConfiguredMagicEffect(GameState& game, const MagicEffectType& effect, float x, float y)
 {
-    StartMagicEffect(game.magicEffects, effect, game.player.x, game.player.y);
+    StartMagicEffect(game.magicEffects, effect, x, y);
     const MagicEffectDefinition* definition = FindMagicEffectDefinition(effect);
     if (definition && definition->screenShake) StartCameraShake(game.cameraShake, 8.0f, 0.32f);
 }
@@ -180,6 +180,8 @@ inline void UpdateMapTransition(GameState& game, float deltaTime)
             game.player.y = game.mapTransition.targetPlayerY;
             game.weather = WeatherState{ game.activeMap.defaultWeather };
             ClearMagicEffects(game.magicEffects);
+            ClearMagicEffects(game.healingEffect);
+            game.healingPauseRemaining = 0.0f;
             game.damageNumbers.clear();
             game.lootDrops.clear();
             game.coinPickupNotices.clear();
@@ -282,7 +284,7 @@ inline void UpdateTriggers(GameState& game)
                 std::cout << "[Magic] Starting effect '" << magicEffect << "' at ("
                     << game.player.x << ", " << game.player.y << ").\n";
 #endif
-                StartConfiguredMagicEffect(game, magicEffect);
+                StartConfiguredMagicEffect(game, magicEffect, game.player.x, game.player.y);
             }
 
             std::string targetMapPath;
@@ -348,11 +350,14 @@ inline void InitializeGameState(GameState& game)
     game.player.hitRemaining = 0.0f;
     game.player.hitFlashRemaining = 0.0f;
     game.player.blockNoticeRemaining = 0.0f;
+    game.player.sparkleRemaining = 0.0f;
     game.healthWarningTime = 0.0f;
     game.lastTriggeredEvent.clear();
     game.pendingMonologue.clear();
     game.monologueOriginalDirection.reset();
     ClearMagicEffects(game.magicEffects);
+    ClearMagicEffects(game.healingEffect);
+    game.healingPauseRemaining = 0.0f;
     game.damageNumbers.clear();
     game.lootDrops.clear();
     game.coinPickupNotices.clear();
@@ -802,7 +807,7 @@ inline float UpdateNpcKnockback(GameState& game, MapObject& npc, float deltaTime
         if (IsNpcPositionBlocked(game, npc, npc.x + stepX, npc.y + stepY))
         {
             npc.knockbackRemaining = 0.0f;
-            return elapsed;
+            return npc.vortexRecoveryRemaining > 0.0f ? elapsed * static_cast<float>(i) / steps : elapsed;
         }
         if (npc.npcAggro || npc.npcReturning) npc.npcReturnPath.emplace_back(npc.x, npc.y);
         npc.x += stepX;
@@ -867,7 +872,9 @@ inline void UpdateGame(GameState& game, float deltaTime)
     {
         if (object.type == MapObjectType::Npc)
         {
-            object.npcAnimationTime += deltaTime;
+            const float frozenTime = IsMapTransitionActive(game) && object.frostRemaining > 0.0f
+                ? deltaTime : (std::min)(deltaTime, object.frostRemaining);
+            object.npcAnimationTime += deltaTime - frozenTime;
             object.hitRemaining = (std::max)(0.0f, object.hitRemaining - deltaTime);
         }
     }
@@ -898,10 +905,24 @@ inline void UpdateGame(GameState& game, float deltaTime)
         object.attackStunRemaining = (std::max)(0.0f, object.attackStunRemaining - deltaTime);
         object.hitFlashRemaining = (std::max)(0.0f, object.hitFlashRemaining - deltaTime);
         object.npcDetectionMarkerRemaining = (std::max)(0.0f, object.npcDetectionMarkerRemaining - deltaTime);
-        const float knockbackTime = object.knockbackRemaining > 0.0f ? UpdateNpcKnockback(game, object, deltaTime) : 0.0f;
-        const float aiTime = (std::max)(0.0f, deltaTime - knockbackTime);
-        if (!UpdateEnemyAI(game, object, aiTime)) UpdateNpcWalking(game, object, aiTime);
+        UpdateNpcFire(game, object, deltaTime);
+        if (!IsNpcAlive(object)) continue;
+        const float frozenTime = (std::min)(deltaTime, object.frostRemaining);
+        object.frostRemaining -= frozenTime;
+        const float activeTime = deltaTime - frozenTime;
+        if (frozenTime > 0.0f && activeTime <= 0.0f) continue;
+        const float knockbackTime = object.knockbackRemaining > 0.0f ? UpdateNpcKnockback(game, object, activeTime) : 0.0f;
+        float aiTime = (std::max)(0.0f, activeTime - knockbackTime);
+        if (object.vortexRecoveryRemaining > 0.0f)
+        {
+            const float recoveryTime = (std::min)(aiTime, object.vortexRecoveryRemaining);
+            object.vortexRecoveryRemaining -= recoveryTime;
+            aiTime -= recoveryTime;
+            if (aiTime <= 0.0f) continue;
+        }
+        if (!UpdateEnemyAI(game, object, aiTime, deltaTime - aiTime)) UpdateNpcWalking(game, object, aiTime);
     }
+    game.player.sparkleRemaining = (std::max)(0.0f, game.player.sparkleRemaining - (std::max)(0.0f, deltaTime));
 
     if (game.player.kneeling)
     {
